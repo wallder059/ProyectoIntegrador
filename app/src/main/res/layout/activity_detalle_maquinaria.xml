@@ -5,7 +5,11 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+<<<<<<< HEAD
     android:background="@color/background_light"
+=======
+    android:background="@color/white"
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
     tools:context=".DetalleMaquinariaActivity">
 
     <ScrollView
@@ -73,11 +77,16 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@+id/categoriaTextView" />
 
+<<<<<<< HEAD
             <!-- Precio - Mejorado -->
+=======
+            <!-- Precio -->
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
             <TextView
                 android:id="@+id/precioTextView"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+<<<<<<< HEAD
                 android:layout_marginTop="20dp"
                 android:text="$50.00 USD/día"
                 android:textColor="@color/green_dark"
@@ -86,6 +95,13 @@
                 android:background="@color/green_light"
                 android:padding="12dp"
                 android:gravity="center"
+=======
+                android:layout_marginTop="16dp"
+                android:text="$50.00 USD/día"
+                android:textColor="@color/gold"
+                android:textSize="20sp"
+                android:textStyle="bold"
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@+id/tipoTextView" />
@@ -105,7 +121,10 @@
 
             <!-- Descripción -->
             <TextView
+<<<<<<< HEAD
                 android:id="@+id/descripcionLabel"
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
@@ -125,6 +144,7 @@
                 android:text="Descripción detallada de la maquinaria..."
                 android:textColor="@color/black"
                 android:textSize="14sp"
+<<<<<<< HEAD
                 android:maxLines="100"
                 android:scrollbars="vertical"
                 android:textIsSelectable="true"
@@ -135,6 +155,14 @@
             <!-- Fechas -->
             <TextView
                 android:id="@+id/fechasLabel"
+=======
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/ubicacionTextView" />
+
+            <!-- Fechas -->
+            <TextView
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
@@ -156,7 +184,11 @@
                 android:textSize="14sp"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
+<<<<<<< HEAD
                 app:layout_constraintTop_toBottomOf="@+id/fechasLabel" />
+=======
+                app:layout_constraintTop_toBottomOf="@+id/descripcionTextView" />
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
 
             <TextView
                 android:id="@+id/fechaFinTextView"
@@ -191,6 +223,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
+<<<<<<< HEAD
             android:minHeight="56dp"
             android:backgroundTint="@color/green_primary"
             android:text="Seleccionar Fechas"
@@ -198,11 +231,17 @@
             android:textSize="16sp"
             android:textStyle="bold"
             android:elevation="4dp" />
+=======
+            android:backgroundTint="@color/gold"
+            android:text="Seleccionar Fechas"
+            android:textColor="@color/white" />
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
 
         <Button
             android:id="@+id/agregarCarritoButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+<<<<<<< HEAD
             android:minHeight="56dp"
             android:backgroundTint="@color/green_dark"
             android:enabled="false"
@@ -211,6 +250,12 @@
             android:textSize="16sp"
             android:textStyle="bold"
             android:elevation="4dp" />
+=======
+            android:backgroundTint="@color/dark_blue"
+            android:enabled="false"
+            android:text="Agregar al Carrito"
+            android:textColor="@color/white" />
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

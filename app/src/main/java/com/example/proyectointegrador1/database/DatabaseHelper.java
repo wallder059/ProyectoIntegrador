@@ -369,10 +369,14 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         values.put(COL_MAQ_NOMBRE, maquinaria.getNombre());
         values.put(COL_MAQ_TIPO, maquinaria.getTipo());
         values.put(COL_MAQ_CATEGORIA, maquinaria.getCategoria());
+<<<<<<< HEAD
         String descripcion = maquinaria.getDescripcion();
         android.util.Log.d("DatabaseHelper", "Guardando descripción - Longitud: " + 
                 (descripcion != null ? descripcion.length() : 0));
         values.put(COL_MAQ_DESCRIPCION, descripcion);
+=======
+        values.put(COL_MAQ_DESCRIPCION, maquinaria.getDescripcion());
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
         values.put(COL_MAQ_PRECIO, maquinaria.getPrecioPorDia());
         values.put(COL_MAQ_UBICACION, maquinaria.getUbicacion());
         if (maquinaria.getPrestadorId() != null && !maquinaria.getPrestadorId().isEmpty()) {
@@ -409,10 +413,14 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             maquinaria.setNombre(cursor.getString(cursor.getColumnIndexOrThrow(COL_MAQ_NOMBRE)));
             maquinaria.setTipo(cursor.getString(cursor.getColumnIndexOrThrow(COL_MAQ_TIPO)));
             maquinaria.setCategoria(cursor.getString(cursor.getColumnIndexOrThrow(COL_MAQ_CATEGORIA)));
+<<<<<<< HEAD
             String descripcion = cursor.getString(cursor.getColumnIndexOrThrow(COL_MAQ_DESCRIPCION));
             android.util.Log.d("DatabaseHelper", "Leyendo descripción - Longitud: " + 
                     (descripcion != null ? descripcion.length() : 0));
             maquinaria.setDescripcion(descripcion);
+=======
+            maquinaria.setDescripcion(cursor.getString(cursor.getColumnIndexOrThrow(COL_MAQ_DESCRIPCION)));
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
             maquinaria.setPrecioPorDia(cursor.getDouble(cursor.getColumnIndexOrThrow(COL_MAQ_PRECIO)));
             maquinaria.setUbicacion(cursor.getString(cursor.getColumnIndexOrThrow(COL_MAQ_UBICACION)));
             maquinaria.setPrestadorId(String.valueOf(cursor.getLong(cursor.getColumnIndexOrThrow(COL_MAQ_PRESTADOR_ID))));

@@ -77,9 +77,12 @@ public class PerfilActivity extends AppCompatActivity {
 
         // Configurar botón de logout
         setupLogoutButton();
+<<<<<<< HEAD
         
         // Configurar bottom bar navigation
         setupBottomBarNavigation();
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
     }
 
     @Override
@@ -208,6 +211,7 @@ public class PerfilActivity extends AppCompatActivity {
         startActivity(intent);
         finish();
     }
+<<<<<<< HEAD
     
     private void setupBottomBarNavigation() {
         // Botón Menú
@@ -264,6 +268,8 @@ public class PerfilActivity extends AppCompatActivity {
             }
         });
     }
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
 }
 
 

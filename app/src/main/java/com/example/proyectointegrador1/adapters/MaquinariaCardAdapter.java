@@ -1,7 +1,10 @@
 package com.example.proyectointegrador1.adapters;
 
 import android.content.Intent;
+<<<<<<< HEAD
 import android.net.Uri;
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,7 +15,10 @@ import androidx.annotation.NonNull;
 import androidx.cardview.widget.CardView;
 import androidx.recyclerview.widget.RecyclerView;
 
+<<<<<<< HEAD
 import com.bumptech.glide.Glide;
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
 import com.example.proyectointegrador1.DetalleMaquinariaActivity;
 import com.example.proyectointegrador1.R;
 import com.example.proyectointegrador1.models.Maquinaria;
@@ -47,6 +53,7 @@ public class MaquinariaCardAdapter extends RecyclerView.Adapter<MaquinariaCardAd
         holder.descripcionTextView.setText(maquinaria.getDescripcion());
         holder.precioTextView.setText(currencyFormat.format(maquinaria.getPrecioPorDia()) + "/día");
         
+<<<<<<< HEAD
         // Cargar imagen con Glide
         if (maquinaria.getImagenes() != null && !maquinaria.getImagenes().isEmpty() && maquinaria.getImagenes().get(0) != null) {
             try {
@@ -64,6 +71,14 @@ public class MaquinariaCardAdapter extends RecyclerView.Adapter<MaquinariaCardAd
         } else {
             holder.imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
         }
+=======
+        // TODO: Cargar imagen con Glide cuando tengas URLs
+        // if (maquinaria.getImagenes() != null && !maquinaria.getImagenes().isEmpty()) {
+        //     Glide.with(holder.itemView.getContext())
+        //             .load(maquinaria.getImagenes().get(0))
+        //             .into(holder.imagenImageView);
+        // }
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
         
         holder.cardView.setOnClickListener(new View.OnClickListener() {
             @Override

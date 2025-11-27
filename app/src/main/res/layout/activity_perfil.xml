@@ -9,7 +9,11 @@
     <ScrollView
         android:layout_width="0dp"
         android:layout_height="0dp"
+<<<<<<< HEAD
         app:layout_constraintBottom_toTopOf="@+id/bottomBar"
+=======
+        app:layout_constraintBottom_toTopOf="@+id/logoutButton"
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
@@ -239,6 +243,7 @@
         </LinearLayout>
     </ScrollView>
 
+<<<<<<< HEAD
     <!-- Bottom Bar para navegación -->
     <LinearLayout
         android:id="@+id/bottomBar"
@@ -361,6 +366,8 @@
         </androidx.constraintlayout.widget.ConstraintLayout>
     </LinearLayout>
 
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
     <!-- Botón Logout -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/logoutButton"

@@ -1,14 +1,20 @@
 package com.example.proyectointegrador1;
 
 import android.content.Intent;
+<<<<<<< HEAD
 import android.net.Uri;
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.EditText;
+<<<<<<< HEAD
 import android.widget.ImageView;
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -22,7 +28,10 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+<<<<<<< HEAD
 import com.bumptech.glide.Glide;
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
 import com.example.proyectointegrador1.adapters.MaquinariaCardAdapter;
 import com.example.proyectointegrador1.models.Maquinaria;
 import com.example.proyectointegrador1.services.AuthService;
@@ -215,11 +224,16 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
         } else {
+<<<<<<< HEAD
             // Para clientes: menú normal - navegar a MainActivity
+=======
+            // Para clientes: menú normal
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
             menuText.setText(getString(R.string.menu));
             menuButton.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+<<<<<<< HEAD
                     // Si ya estamos en MainActivity, solo refrescar
                     // Si estamos en otra actividad, navegar a MainActivity
                     Intent intent = new Intent(MainActivity.this, MainActivity.class);
@@ -227,6 +241,9 @@ public class MainActivity extends AppCompatActivity {
                     startActivity(intent);
                     // Refrescar datos
                     cargarMaquinarias();
+=======
+                    Toast.makeText(MainActivity.this, "Menú - Próximamente", Toast.LENGTH_SHORT).show();
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
                 }
             });
         }
@@ -558,7 +575,10 @@ public class MainActivity extends AppCompatActivity {
                 TextView nombreTextView = cardView.findViewById(R.id.cardTitle);
                 TextView descripcionTextView = cardView.findViewById(R.id.cardSubtitle);
                 TextView precioTextView = cardView.findViewById(R.id.cardPrecio);
+<<<<<<< HEAD
                 ImageView imagenImageView = cardView.findViewById(R.id.cardImage);
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
                 
                 if (nombreTextView != null) {
                     nombreTextView.setText(maquinaria.getNombre() != null ? maquinaria.getNombre() : "Sin nombre");
@@ -570,6 +590,7 @@ public class MainActivity extends AppCompatActivity {
                     precioTextView.setText(String.format("$%.2f/día", maquinaria.getPrecioPorDia()));
                 }
                 
+<<<<<<< HEAD
                 // Cargar imagen
                 if (imagenImageView != null) {
                     if (maquinaria.getImagenes() != null && !maquinaria.getImagenes().isEmpty() && maquinaria.getImagenes().get(0) != null) {
@@ -602,6 +623,15 @@ public class MainActivity extends AppCompatActivity {
                         } else {
                             android.util.Log.e("MainActivity", "ID de maquinaria es null o vacío!");
                             Toast.makeText(MainActivity.this, "Error: ID de maquinaria no válido", Toast.LENGTH_SHORT).show();
+=======
+                // Configurar click
+                final String maquinariaId = maquinaria.getId();
+                cardView.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (maquinariaId != null) {
+                            abrirDetalle(maquinariaId);
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
                         }
                     }
                 });
@@ -617,7 +647,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void abrirDetalle(String maquinariaId) {
+<<<<<<< HEAD
         android.util.Log.d("MainActivity", "Abriendo detalle para ID: " + maquinariaId);
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
         Intent intent = new Intent(this, DetalleMaquinariaActivity.class);
         intent.putExtra("MAQUINARIA_ID", maquinariaId);
         startActivity(intent);

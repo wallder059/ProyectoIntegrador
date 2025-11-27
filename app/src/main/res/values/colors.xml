@@ -2,6 +2,7 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+<<<<<<< HEAD
     
     <!-- Colores Agrícolas Mejorados -->
     <color name="gold">#FFB8860B</color> <!-- Dorado más cálido y visible -->
@@ -26,4 +27,10 @@
     <color name="text_primary">#FF212121</color> <!-- Texto principal más suave -->
     <color name="text_secondary">#FF757575</color> <!-- Texto secundario -->
     <color name="text_hint">#FFBDBDBD</color> <!-- Texto hint -->
+=======
+    <color name="gold">#FFD4AF37</color>
+    <color name="dark_blue">#FF1A237E</color>
+    <color name="dark_gray">#FF424242</color>
+    <color name="light_gray">#FFE0E0E0</color>
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
 </resources>

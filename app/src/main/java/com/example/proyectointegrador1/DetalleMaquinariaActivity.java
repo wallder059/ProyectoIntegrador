@@ -1,7 +1,10 @@
 package com.example.proyectointegrador1;
 
 import android.app.DatePickerDialog;
+<<<<<<< HEAD
 import android.net.Uri;
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
@@ -16,8 +19,11 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+<<<<<<< HEAD
 import com.bumptech.glide.Glide;
 
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
 import com.example.proyectointegrador1.models.ItemCarrito;
 import com.example.proyectointegrador1.models.Maquinaria;
 import com.example.proyectointegrador1.services.MaquinariaService;
@@ -70,6 +76,7 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
 
         // Verificar si es cliente (solo clientes pueden agregar al carrito)
         if (!sessionManager.isCliente()) {
+<<<<<<< HEAD
             // Si es prestador, ocultar botones y secciones de reserva
             findViewById(R.id.agregarCarritoButton).setVisibility(View.GONE);
             findViewById(R.id.seleccionarFechasButton).setVisibility(View.GONE);
@@ -77,11 +84,19 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
             findViewById(R.id.fechasLabel).setVisibility(View.GONE);
             findViewById(R.id.fechaInicioTextView).setVisibility(View.GONE);
             findViewById(R.id.fechaFinTextView).setVisibility(View.GONE);
+=======
+            // Si es prestador, ocultar botón de agregar al carrito
+            findViewById(R.id.agregarCarritoButton).setVisibility(View.GONE);
+            findViewById(R.id.seleccionarFechasButton).setVisibility(View.GONE);
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
         }
 
         // Obtener ID de maquinaria del Intent
         String maquinariaId = getIntent().getStringExtra("MAQUINARIA_ID");
+<<<<<<< HEAD
         android.util.Log.d("DetalleMaquinariaActivity", "ID recibido: " + maquinariaId);
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
         if (maquinariaId == null) {
             Toast.makeText(this, "Error: No se encontró la maquinaria", Toast.LENGTH_SHORT).show();
             finish();
@@ -125,11 +140,15 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
     }
 
     private void cargarMaquinaria(String id) {
+<<<<<<< HEAD
         android.util.Log.d("DetalleMaquinariaActivity", "Cargando maquinaria con ID: " + id);
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
         MaquinariaService service = new MaquinariaService(this);
         service.getMaquinariaById(id, new MaquinariaService.SingleMaquinariaCallback() {
             @Override
             public void onSuccess(Maquinaria maq) {
+<<<<<<< HEAD
                 if (maq == null) {
                     android.util.Log.e("DetalleMaquinariaActivity", "Maquinaria es null!");
                     Toast.makeText(DetalleMaquinariaActivity.this, "Error: Maquinaria no encontrada", Toast.LENGTH_LONG).show();
@@ -137,13 +156,18 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
                     return;
                 }
                 android.util.Log.d("DetalleMaquinariaActivity", "Maquinaria cargada - ID: " + maq.getId() + ", Nombre: " + maq.getNombre());
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
                 maquinaria = maq;
                 mostrarDatos();
             }
 
             @Override
             public void onError(String error) {
+<<<<<<< HEAD
                 android.util.Log.e("DetalleMaquinariaActivity", "Error cargando maquinaria: " + error);
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
                 Toast.makeText(DetalleMaquinariaActivity.this, error, Toast.LENGTH_LONG).show();
                 finish();
             }
@@ -156,6 +180,7 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
         nombreTextView.setText(maquinaria.getNombre());
         categoriaTextView.setText("Categoría: " + maquinaria.getCategoria());
         tipoTextView.setText("Tipo: " + maquinaria.getTipo());
+<<<<<<< HEAD
         
         // Mostrar descripción completa
         String descripcion = maquinaria.getDescripcion();
@@ -203,6 +228,15 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
         } else {
             android.util.Log.d("DetalleMaquinariaActivity", "No hay imágenes disponibles para esta maquinaria");
             imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
+=======
+        descripcionTextView.setText(maquinaria.getDescripcion());
+        precioTextView.setText("$" + String.format("%.2f", maquinaria.getPrecioPorDia()) + " USD/día");
+        ubicacionTextView.setText("Ubicación: " + maquinaria.getUbicacion());
+
+        // TODO: Cargar imagen con Glide o similar
+        if (maquinaria.getImagenes() != null && !maquinaria.getImagenes().isEmpty()) {
+            // imagenImageView.setImageURI(Uri.parse(maquinaria.getImagenes().get(0)));
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
         }
     }
 

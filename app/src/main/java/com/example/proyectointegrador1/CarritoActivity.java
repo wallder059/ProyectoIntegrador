@@ -71,9 +71,12 @@ public class CarritoActivity extends AppCompatActivity {
                 confirmarReservas();
             }
         });
+<<<<<<< HEAD
         
         // Configurar bottom bar navigation
         setupBottomBarNavigation();
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
     }
 
     private void cargarCarrito() {
@@ -169,6 +172,7 @@ public class CarritoActivity extends AppCompatActivity {
         // Recargar carrito cuando se vuelve a la actividad
         cargarCarrito();
     }
+<<<<<<< HEAD
     
     private void setupBottomBarNavigation() {
         // Botón Menú
@@ -218,5 +222,7 @@ public class CarritoActivity extends AppCompatActivity {
             }
         });
     }
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
 }
 

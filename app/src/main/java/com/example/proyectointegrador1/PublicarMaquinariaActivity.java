@@ -116,7 +116,10 @@ public class PublicarMaquinariaActivity extends AppCompatActivity {
     private void abrirSelectorImagen() {
         Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
         intent.setType("image/*");
+<<<<<<< HEAD
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
         startActivityForResult(Intent.createChooser(intent, "Selecciona una imagen"), PICK_IMAGE_REQUEST);
     }
 
@@ -126,6 +129,7 @@ public class PublicarMaquinariaActivity extends AppCompatActivity {
         
         if (requestCode == PICK_IMAGE_REQUEST && resultCode == RESULT_OK && data != null && data.getData() != null) {
             imagenUri = data.getData();
+<<<<<<< HEAD
             
             // Solicitar permiso persistente para la URI (necesario en Android 10+)
             try {
@@ -136,14 +140,20 @@ public class PublicarMaquinariaActivity extends AppCompatActivity {
                 android.util.Log.w("PublicarMaquinariaActivity", "No se pudo obtener permiso persistente: " + e.getMessage());
             }
             
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
             try {
                 Bitmap bitmap = MediaStore.Images.Media.getBitmap(getContentResolver(), imagenUri);
                 imagenImageView.setImageBitmap(bitmap);
                 seleccionarImagenButton.setVisibility(View.GONE);
                 Toast.makeText(this, getString(R.string.imagen_seleccionada), Toast.LENGTH_SHORT).show();
+<<<<<<< HEAD
                 android.util.Log.d("PublicarMaquinariaActivity", "Imagen cargada correctamente. URI: " + imagenUri.toString());
             } catch (IOException e) {
                 android.util.Log.e("PublicarMaquinariaActivity", "Error al cargar la imagen: " + e.getMessage());
+=======
+            } catch (IOException e) {
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
                 Toast.makeText(this, "Error al cargar la imagen", Toast.LENGTH_SHORT).show();
             }
         } else if (requestCode == SELECT_LOCATION_REQUEST && resultCode == RESULT_OK && data != null) {

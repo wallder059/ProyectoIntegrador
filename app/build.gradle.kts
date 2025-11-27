@@ -53,9 +53,12 @@ dependencies {
     implementation("com.google.android.gms:play-services-maps:18.2.0")
     implementation("com.google.android.gms:play-services-location:21.0.1")
     
+<<<<<<< HEAD
     // Glide para cargar imágenes
     implementation("com.github.bumptech.glide:glide:4.16.0")
     
+=======
+>>>>>>> 2db8aca59567fb4d81c5185dff883b45bab1d8a0
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
