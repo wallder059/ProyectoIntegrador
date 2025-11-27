@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="8dp"
+    app:cardCornerRadius="12dp"
+    app:cardElevation="4dp">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="16dp">
+
+        <!-- Imagen -->
+        <ImageView
+            android:id="@+id/imagenImageView"
+            android:layout_width="80dp"
+            android:layout_height="80dp"
+            android:scaleType="centerCrop"
+            android:background="@color/light_gray"
+            android:src="@android:drawable/ic_menu_gallery"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <!-- Nombre -->
+        <TextView
+            android:id="@+id/nombreTextView"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:text="Nombre de la Maquinaria"
+            android:textColor="@color/black"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            app:layout_constraintEnd_toStartOf="@+id/eliminarButton"
+            app:layout_constraintStart_toEndOf="@+id/imagenImageView"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <!-- Fecha inicio -->
+        <TextView
+            android:id="@+id/fechaInicioTextView"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="4dp"
+            android:text="Inicio: 01/01/2024"
+            android:textColor="@color/dark_gray"
+            android:textSize="12sp"
+            app:layout_constraintEnd_toStartOf="@+id/eliminarButton"
+            app:layout_constraintStart_toEndOf="@+id/imagenImageView"
+            app:layout_constraintTop_toBottomOf="@+id/nombreTextView" />
+
+        <!-- Fecha fin -->
+        <TextView
+            android:id="@+id/fechaFinTextView"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="2dp"
+            android:text="Fin: 05/01/2024"
+            android:textColor="@color/dark_gray"
+            android:textSize="12sp"
+            app:layout_constraintEnd_toStartOf="@+id/eliminarButton"
+            app:layout_constraintStart_toEndOf="@+id/imagenImageView"
+            app:layout_constraintTop_toBottomOf="@+id/fechaInicioTextView" />
+
+        <!-- Días -->
+        <TextView
+            android:id="@+id/diasTextView"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="4dp"
+            android:text="5 día(s)"
+            android:textColor="@color/dark_gray"
+            android:textSize="12sp"
+            app:layout_constraintEnd_toStartOf="@+id/eliminarButton"
+            app:layout_constraintStart_toEndOf="@+id/imagenImageView"
+            app:layout_constraintTop_toBottomOf="@+id/fechaFinTextView" />
+
+        <!-- Precio -->
+        <TextView
+            android:id="@+id/precioTextView"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="8dp"
+            android:text="$250.00 USD"
+            android:textColor="@color/gold"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            app:layout_constraintEnd_toStartOf="@+id/eliminarButton"
+            app:layout_constraintStart_toEndOf="@+id/imagenImageView"
+            app:layout_constraintTop_toBottomOf="@+id/diasTextView" />
+
+        <!-- Botón eliminar -->
+        <TextView
+            android:id="@+id/eliminarButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="8dp"
+            android:text="✕"
+            android:textColor="@android:color/holo_red_dark"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</com.google.android.material.card.MaterialCardView>
+
+
+
