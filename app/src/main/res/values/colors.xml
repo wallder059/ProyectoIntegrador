@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    
+    <!-- Colores Agrícolas Modernos -->
+    <color name="primary_green">#2E7D32</color>
+    <color name="primary_green_light">#4CAF50</color>
+    <color name="primary_green_dark">#1B5E20</color>
+    
+    <color name="secondary_brown">#6D4C41</color>
+    <color name="secondary_brown_light">#A1887F</color>
+    <color name="secondary_brown_dark">#3E2723</color>
+    
+    <color name="accent_orange">#FF6F00</color>
+    <color name="accent_orange_light">#FFB300</color>
+    
+    <color name="earth_yellow">#D4A574</color>
+    <color name="earth_yellow_light">#E8D5B7</color>
+    
+    <!-- Colores de Texto -->
+    <color name="text_primary">#212121</color>
+    <color name="text_secondary">#757575</color>
+    <color name="text_hint">#9E9E9E</color>
+    
+    <!-- Colores de Fondo -->
+    <color name="background_light">#FFFFFF</color>
+    <color name="background_white">#FFFFFF</color>
+    <color name="background_card">#FFFFFF</color>
+    <color name="background_category">#F1F8E9</color>
+    
+    <!-- Colores de Separadores y Bordes -->
+    <color name="divider">#E0E0E0</color>
+    <color name="border_light">#E8E8E8</color>
+    
+    <!-- Colores de Estado -->
+    <color name="error_red">#D32F2F</color>
+    <color name="success_green">#388E3C</color>
+    <color name="warning_orange">#F57C00</color>
+    
+    <!-- Colores Legacy (para compatibilidad) -->
+    <color name="gold">#D4A574</color>
+    <color name="dark_blue">#2E7D32</color>
+    <color name="dark_gray">#757575</color>
+    <color name="light_gray">#F5F5F5</color>
+</resources>

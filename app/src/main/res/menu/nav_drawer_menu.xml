@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <group android:id="@+id/group_navegacion">
+        <item
+            android:id="@+id/nav_inicio"
+            android:icon="@android:drawable/ic_menu_view"
+            android:title="Inicio" />
+        
+        <item
+            android:id="@+id/nav_publicar"
+            android:icon="@android:drawable/ic_input_add"
+            android:title="Publicar Maquinaria"
+            android:visible="false" />
+        
+        <item
+            android:id="@+id/nav_carrito"
+            android:icon="@android:drawable/ic_menu_agenda"
+            android:title="Carrito" />
+        
+        <item
+            android:id="@+id/nav_mapa"
+            android:icon="@android:drawable/ic_menu_mapmode"
+            android:title="Mapa" />
+        
+        <item
+            android:id="@+id/nav_perfil"
+            android:icon="@android:drawable/ic_menu_myplaces"
+            android:title="Perfil" />
+    </group>
+
+    <group android:id="@+id/group_otras">
+        <item
+            android:id="@+id/nav_verificar_prestadores"
+            android:icon="@android:drawable/ic_menu_manage"
+            android:title="Verificar Prestadores"
+            android:visible="false" />
+    </group>
+
+</menu>
+
