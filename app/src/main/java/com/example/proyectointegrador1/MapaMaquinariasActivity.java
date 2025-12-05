@@ -29,8 +29,10 @@ import com.google.android.gms.maps.model.MarkerOptions;
 import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.example.proyectointegrador1.models.Maquinaria;
-import com.example.proyectointegrador1.services.MaquinariaService;
+import com.example.proyectointegrador1.api.ApiClient;
+import com.example.proyectointegrador1.services.ApiMachineService;
 import com.example.proyectointegrador1.utils.BottomBarHelper;
+import com.example.proyectointegrador1.utils.ModelConverter;
 import com.example.proyectointegrador1.utils.SessionManager;
 
 import java.io.IOException;
@@ -49,7 +51,7 @@ public class MapaMaquinariasActivity extends AppCompatActivity implements OnMapR
     private FloatingActionButton myLocationButton;
     private FusedLocationProviderClient fusedLocationClient;
     private Geocoder geocoder;
-    private MaquinariaService maquinariaService;
+    private ApiMachineService apiMachineService;
     
     private Map<Marker, Maquinaria> markerMaquinariaMap;
     private LatLng currentLocation;
@@ -62,7 +64,8 @@ public class MapaMaquinariasActivity extends AppCompatActivity implements OnMapR
 
         // Inicializar servicios
         sessionManager = new SessionManager(this);
-        maquinariaService = new MaquinariaService(this);
+        ApiClient.init(this); // Inicializar API Client
+        apiMachineService = new ApiMachineService(this);
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
         geocoder = new Geocoder(this, Locale.getDefault());
         markerMaquinariaMap = new HashMap<>();
@@ -161,9 +164,12 @@ public class MapaMaquinariasActivity extends AppCompatActivity implements OnMapR
     }
 
     private void cargarMaquinarias() {
-        maquinariaService.getAllMaquinarias(new MaquinariaService.MaquinariaCallback() {
+        // Obtener todas las máquinas usando la API (sin filtros)
+        apiMachineService.searchMachines(null, null, null, null, new ApiMachineService.MachinesCallback() {
             @Override
-            public void onSuccess(List<Maquinaria> maquinarias) {
+            public void onSuccess(List<com.example.proyectointegrador1.api.models.dto.MachineDetailDto> machines) {
+                // Convertir DTOs a modelos antiguos
+                List<Maquinaria> maquinarias = ModelConverter.toMaquinariaList(machines);
                 mostrarMaquinariasEnMapa(maquinarias);
             }
 

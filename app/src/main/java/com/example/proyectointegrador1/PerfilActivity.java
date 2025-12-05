@@ -5,6 +5,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.view.View;
 import android.widget.ImageView;
@@ -22,8 +24,11 @@ import com.example.proyectointegrador1.adapters.MisPublicacionesAdapter;
 import com.example.proyectointegrador1.models.Maquinaria;
 import com.example.proyectointegrador1.models.Usuario;
 import com.example.proyectointegrador1.services.AuthService;
-import com.example.proyectointegrador1.services.MaquinariaService;
+import com.example.proyectointegrador1.services.ApiAuthService;
+import com.example.proyectointegrador1.api.ApiClient;
+import com.example.proyectointegrador1.services.ApiMachineService;
 import com.example.proyectointegrador1.utils.BottomBarHelper;
+import com.example.proyectointegrador1.utils.ModelConverter;
 import com.example.proyectointegrador1.utils.SessionManager;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.switchmaterial.SwitchMaterial;
@@ -51,10 +56,12 @@ public class PerfilActivity extends AppCompatActivity {
     private SwitchMaterial verComoClienteSwitch;
     private android.view.View prestadorOptionsCardView;
     private MaterialButton verificarPrestadoresButton;
+    private MaterialButton cambiarAProveedorButton;
 
     private SessionManager sessionManager;
     private AuthService authService;
-    private MaquinariaService maquinariaService;
+    private ApiAuthService apiAuthService;
+    private ApiMachineService apiMachineService;
     private Usuario usuarioActual;
     
     private RecyclerView publicacionesRecyclerView;
@@ -73,7 +80,9 @@ public class PerfilActivity extends AppCompatActivity {
         // Inicializar servicios
         sessionManager = new SessionManager(this);
         authService = new AuthService(this);
-        maquinariaService = new MaquinariaService(this);
+        ApiClient.init(this); // Inicializar API Client
+        apiAuthService = new ApiAuthService(this);
+        apiMachineService = new ApiMachineService(this);
         usuarioActual = sessionManager.getCurrentUser();
 
         // Verificar sesión
@@ -159,6 +168,7 @@ public class PerfilActivity extends AppCompatActivity {
         verComoClienteSwitch = findViewById(R.id.verComoClienteSwitch);
         prestadorOptionsCardView = findViewById(R.id.prestadorOptionsCardView);
         verificarPrestadoresButton = findViewById(R.id.verificarPrestadoresButton);
+        cambiarAProveedorButton = findViewById(R.id.cambiarAProveedorButton);
         
         // Vistas para publicaciones del prestador
         publicacionesRecyclerView = findViewById(R.id.publicacionesRecyclerView);
@@ -194,6 +204,10 @@ public class PerfilActivity extends AppCompatActivity {
             rolTextView.setText("Prestador de Maquinaria");
             rolSectionTitle.setText(getString(R.string.informacion_prestador));
             rolSectionContent.setText(getString(R.string.descripcion_prestador));
+            // Ocultar botón de cambiar a proveedor
+            if (cambiarAProveedorButton != null) {
+                cambiarAProveedorButton.setVisibility(View.GONE);
+            }
             // Mostrar sección de publicaciones
             if (publicacionesCardView != null) {
                 publicacionesCardView.setVisibility(View.VISIBLE);
@@ -230,10 +244,20 @@ public class PerfilActivity extends AppCompatActivity {
                 });
             }
         } else {
-            // Cliente
+            // Cliente (RENTER)
             rolTextView.setText("Cliente");
             rolSectionTitle.setText(getString(R.string.informacion_cliente));
             rolSectionContent.setText(getString(R.string.descripcion_cliente));
+            // Mostrar botón para cambiar a proveedor
+            if (cambiarAProveedorButton != null) {
+                cambiarAProveedorButton.setVisibility(View.VISIBLE);
+                cambiarAProveedorButton.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        mostrarDialogoCambiarAProveedor();
+                    }
+                });
+            }
             // Ocultar sección de publicaciones
             if (publicacionesCardView != null) {
                 publicacionesCardView.setVisibility(View.GONE);
@@ -277,9 +301,12 @@ public class PerfilActivity extends AppCompatActivity {
 
         android.util.Log.d("PerfilActivity", "Cargando publicaciones para prestador ID: " + usuarioActual.getId());
 
-        maquinariaService.getMaquinariasByPrestador(usuarioActual.getId(), new MaquinariaService.MaquinariaCallback() {
+        // Obtener máquinas del provider usando la API
+        apiMachineService.getProviderMachines(new ApiMachineService.MachinesCallback() {
             @Override
-            public void onSuccess(List<Maquinaria> maquinarias) {
+            public void onSuccess(List<com.example.proyectointegrador1.api.models.dto.MachineDetailDto> machines) {
+                // Convertir DTOs a modelos antiguos
+                List<Maquinaria> maquinarias = ModelConverter.toMaquinariaList(machines);
                 android.util.Log.d("PerfilActivity", "Publicaciones recibidas: " + (maquinarias != null ? maquinarias.size() : 0));
                 
                 if (publicacionesRecyclerView != null && sinPublicacionesTextView != null) {
@@ -384,6 +411,91 @@ public class PerfilActivity extends AppCompatActivity {
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
         finish();
+    }
+
+    private void mostrarDialogoCambiarAProveedor() {
+        new AlertDialog.Builder(this)
+                .setTitle("Convertirse en Proveedor")
+                .setMessage("¿Deseas convertirte en proveedor? Podrás publicar maquinarias y recibir reservas. Esta acción actualizará tu perfil.")
+                .setPositiveButton("Sí, convertirme", (dialog, which) -> {
+                    cambiarAProveedor();
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private void cambiarAProveedor() {
+        if (usuarioActual == null || usuarioActual.getId() == null) {
+            Toast.makeText(this, "Error: No se pudo identificar al usuario", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // Verificar si ya es proveedor
+        if (sessionManager.isPrestador()) {
+            Toast.makeText(this, "Ya eres un proveedor", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // Mostrar diálogo de confirmación
+        new AlertDialog.Builder(this)
+            .setTitle("Convertirse en Proveedor")
+            .setMessage("¿Estás seguro de que deseas convertirte en proveedor?\n\n" +
+                       "Podrás publicar maquinarias y recibir reservas. Esta acción no se puede deshacer.")
+            .setPositiveButton("Sí, convertirme", (dialog, which) -> {
+                // Actualizar el rol usando el nuevo endpoint
+                actualizarRolAProveedor();
+            })
+            .setNegativeButton("Cancelar", null)
+            .show();
+    }
+
+    private void actualizarRolAProveedor() {
+        if (usuarioActual == null || usuarioActual.getId() == null) {
+            Toast.makeText(this, "Error: No se pudo identificar al usuario", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // Mostrar loading
+        Toast.makeText(this, "Actualizando rol...", Toast.LENGTH_SHORT).show();
+
+        // Usar ApiAuthService para actualizar el rol
+        apiAuthService.updateUserRole(usuarioActual.getId(), Usuario.ROL_PROVIDER, new ApiAuthService.AuthCallback() {
+            @Override
+            public void onSuccess(Usuario usuario) {
+                android.util.Log.d("PerfilActivity", "✓ Rol actualizado exitosamente a PROVIDER");
+                
+                // Actualizar el usuario actual
+                usuarioActual = usuario;
+                
+                // Mostrar mensaje de éxito
+                Toast.makeText(PerfilActivity.this, 
+                    "¡Felicidades! Ahora eres un proveedor. Puedes publicar maquinarias.",
+                    Toast.LENGTH_LONG).show();
+                
+                // Recargar la información del perfil para mostrar la interfaz de proveedor
+                cargarInformacionUsuario();
+                
+                // Actualizar el bottom bar
+                BottomBarHelper.setupBottomBarNavigation(PerfilActivity.this, sessionManager, "PerfilActivity");
+                
+                // Opcional: Redirigir a MainActivity para ver la nueva interfaz
+                Handler handler = new Handler(Looper.getMainLooper());
+                handler.postDelayed(() -> {
+                    Intent intent = new Intent(PerfilActivity.this, MainActivity.class);
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
+                    finish();
+                }, 1500); // Esperar 1.5 segundos para que el usuario vea el mensaje
+            }
+
+            @Override
+            public void onError(String error) {
+                android.util.Log.e("PerfilActivity", "Error al actualizar rol: " + error);
+                Toast.makeText(PerfilActivity.this, 
+                    "Error al convertirse en proveedor: " + error,
+                    Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void abrirSelectorImagen() {

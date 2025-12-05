@@ -20,8 +20,9 @@ import com.example.proyectointegrador1.DetalleMaquinariaActivity;
 import com.example.proyectointegrador1.EditarMaquinariaActivity;
 import com.example.proyectointegrador1.PerfilActivity;
 import com.example.proyectointegrador1.R;
+import com.example.proyectointegrador1.api.ApiClient;
 import com.example.proyectointegrador1.models.Maquinaria;
-import com.example.proyectointegrador1.services.MaquinariaService;
+import com.example.proyectointegrador1.services.ApiMachineService;
 import com.google.android.material.button.MaterialButton;
 
 import java.io.File;
@@ -129,36 +130,63 @@ public class MisPublicacionesAdapter extends RecyclerView.Adapter<MisPublicacion
             holder.estadoTextView.setText("Estado: DISPONIBLE");
         }
         
-        // Cargar imagen
+        // Cargar imagen desde URL HTTP (retornada por el backend) o ruta local
         if (maquinaria.getImagenes() != null && !maquinaria.getImagenes().isEmpty()) {
             String imagenPath = maquinaria.getImagenes().get(0);
+            android.util.Log.d("MisPublicacionesAdapter", "=== Cargando imagen para máquina: " + maquinaria.getNombre() + " ===");
+            android.util.Log.d("MisPublicacionesAdapter", "Total de fotos: " + maquinaria.getImagenes().size());
+            android.util.Log.d("MisPublicacionesAdapter", "Primera foto: " + imagenPath);
+            
             if (imagenPath != null && !imagenPath.isEmpty()) {
-                try {
-                    Bitmap bitmap = null;
-                    File imageFile = new File(imagenPath);
-                    if (imageFile.exists()) {
-                        bitmap = BitmapFactory.decodeFile(imagenPath);
-                    } else {
-                        try {
-                            Uri uri = Uri.parse(imagenPath);
-                            bitmap = MediaStore.Images.Media.getBitmap(
-                                    holder.itemView.getContext().getContentResolver(), uri);
-                        } catch (Exception e) {
-                            android.util.Log.w("MisPublicacionesAdapter", "No se pudo cargar imagen desde URI: " + imagenPath);
+                // Verificar si es una URL HTTP/HTTPS
+                if (imagenPath.startsWith("http://") || imagenPath.startsWith("https://")) {
+                    // Es una URL del servidor - usar Glide para cargar desde internet
+                    android.util.Log.d("MisPublicacionesAdapter", "✓ Es una URL HTTP/HTTPS - usando Glide para cargar desde internet");
+                    com.bumptech.glide.Glide.with(holder.itemView.getContext())
+                        .load(imagenPath)
+                        .placeholder(android.R.drawable.ic_menu_gallery)
+                        .error(android.R.drawable.ic_menu_gallery)
+                        .centerCrop()
+                        .into(holder.imagenImageView);
+                    android.util.Log.d("MisPublicacionesAdapter", "Glide configurado para cargar: " + imagenPath);
+                } else {
+                    // Es una ruta local o URI - cargar desde archivo/URI
+                    android.util.Log.d("MisPublicacionesAdapter", "Es una ruta local o URI - intentando cargar desde archivo");
+                    try {
+                        Bitmap bitmap = null;
+                        File imageFile = new File(imagenPath);
+                        if (imageFile.exists()) {
+                            android.util.Log.d("MisPublicacionesAdapter", "✓ Archivo encontrado: " + imagenPath);
+                            bitmap = BitmapFactory.decodeFile(imagenPath);
+                        } else {
+                            android.util.Log.d("MisPublicacionesAdapter", "Archivo no encontrado, intentando como URI: " + imagenPath);
+                            try {
+                                Uri uri = Uri.parse(imagenPath);
+                                bitmap = MediaStore.Images.Media.getBitmap(
+                                        holder.itemView.getContext().getContentResolver(), uri);
+                                android.util.Log.d("MisPublicacionesAdapter", "✓ Imagen cargada desde URI");
+                            } catch (Exception e) {
+                                android.util.Log.w("MisPublicacionesAdapter", "✗ No se pudo cargar imagen desde URI: " + imagenPath + " - " + e.getMessage());
+                            }
                         }
-                    }
-                    if (bitmap != null) {
-                        holder.imagenImageView.setImageBitmap(bitmap);
-                    } else {
+                        if (bitmap != null) {
+                            holder.imagenImageView.setImageBitmap(bitmap);
+                            android.util.Log.d("MisPublicacionesAdapter", "✓ Imagen mostrada desde archivo local");
+                        } else {
+                            android.util.Log.w("MisPublicacionesAdapter", "✗ No se pudo cargar la imagen, mostrando placeholder");
+                            holder.imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
+                        }
+                    } catch (Exception e) {
+                        android.util.Log.e("MisPublicacionesAdapter", "✗ Error cargando imagen local: " + e.getMessage(), e);
                         holder.imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
                     }
-                } catch (Exception e) {
-                    holder.imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
                 }
             } else {
+                android.util.Log.w("MisPublicacionesAdapter", "✗ La URL/ruta de imagen está vacía");
                 holder.imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
             }
         } else {
+            android.util.Log.d("MisPublicacionesAdapter", "✗ No hay imágenes para la máquina: " + maquinaria.getNombre());
             holder.imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
         }
         
@@ -228,10 +256,11 @@ public class MisPublicacionesAdapter extends RecyclerView.Adapter<MisPublicacion
     }
 
     private void eliminarMaquinaria(String maquinariaId, int position) {
-        MaquinariaService service = new MaquinariaService(activity);
-        service.eliminarMaquinaria(maquinariaId, new MaquinariaService.SingleMaquinariaCallback() {
+        ApiClient.init(activity);
+        ApiMachineService service = new ApiMachineService(activity);
+        service.deleteProviderMachine(maquinariaId, new ApiMachineService.VoidCallback() {
             @Override
-            public void onSuccess(Maquinaria maquinaria) {
+            public void onSuccess() {
                 android.util.Log.d("MisPublicacionesAdapter", "Maquinaria eliminada: " + maquinariaId);
                 removeItem(position);
                 activity.recargarPublicaciones();

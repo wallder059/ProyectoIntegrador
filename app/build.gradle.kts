@@ -43,6 +43,19 @@ dependencies {
     // Gson para serialización
     implementation("com.google.code.gson:gson:2.10.1")
     
+    // Retrofit para llamadas HTTP a la API
+    implementation("com.squareup.retrofit2:retrofit:2.9.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
+    
+    // OkHttp para logging de requests y multipart (para subida de imágenes)
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    
+    // JWT para manejar tokens JWT (decodificación y validación)
+    implementation("io.jsonwebtoken:jjwt-api:0.12.3")
+    runtimeOnly("io.jsonwebtoken:jjwt-impl:0.12.3")
+    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.3")
+    
     // RecyclerView
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     
@@ -55,6 +68,9 @@ dependencies {
     
     // ML Kit Text Recognition para reconocimiento de placas
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    
+    // Glide para cargar imágenes desde URLs
+    implementation("com.github.bumptech.glide:glide:4.16.0")
     
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)

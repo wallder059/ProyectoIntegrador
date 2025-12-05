@@ -15,8 +15,9 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.proyectointegrador1.api.ApiClient;
 import com.example.proyectointegrador1.models.Usuario;
-import com.example.proyectointegrador1.services.AuthService;
+import com.example.proyectointegrador1.services.ApiAuthService;
 
 public class LoginActivity extends AppCompatActivity {
 
@@ -24,7 +25,7 @@ public class LoginActivity extends AppCompatActivity {
     private EditText contraseñaEditText;
     private Button ingresarButton;
     private TextView registerLink;
-    private AuthService authService;
+    private ApiAuthService apiAuthService;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,7 +44,9 @@ public class LoginActivity extends AppCompatActivity {
         ingresarButton = findViewById(R.id.ingresarButton);
         registerLink = findViewById(R.id.registerLink);
 
-        authService = new AuthService(this);
+        // Inicializar ApiClient
+        ApiClient.init(this);
+        apiAuthService = new ApiAuthService(this);
 
         // Configurar listeners
         ingresarButton.setOnClickListener(new View.OnClickListener() {
@@ -64,12 +67,19 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void realizarLogin() {
-        String usuario = usuarioEditText.getText().toString().trim();
+        String email = usuarioEditText.getText().toString().trim();
         String contraseña = contraseñaEditText.getText().toString().trim();
 
         // Validaciones
-        if (TextUtils.isEmpty(usuario)) {
-            usuarioEditText.setError("Ingrese su usuario o correo");
+        if (TextUtils.isEmpty(email)) {
+            usuarioEditText.setError("Ingrese su correo electrónico");
+            usuarioEditText.requestFocus();
+            return;
+        }
+
+        // Validar formato de email
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            usuarioEditText.setError("Ingrese un correo válido");
             usuarioEditText.requestFocus();
             return;
         }
@@ -84,12 +94,13 @@ public class LoginActivity extends AppCompatActivity {
         ingresarButton.setEnabled(false);
         ingresarButton.setText("Ingresando...");
 
-        // Realizar login (acepta email o username)
-        authService.login(usuario, contraseña, new AuthService.AuthCallback() {
+        // Realizar login usando ApiAuthService (el backend solo acepta email)
+        apiAuthService.login(email, contraseña, new ApiAuthService.AuthCallback() {
             @Override
             public void onSuccess(Usuario usuario) {
                 // Login exitoso
-                Toast.makeText(LoginActivity.this, "Bienvenido " + usuario.getNombre(), Toast.LENGTH_SHORT).show();
+                String nombreCompleto = usuario.getName() + (usuario.getLastname() != null ? " " + usuario.getLastname() : "");
+                Toast.makeText(LoginActivity.this, "Bienvenido " + nombreCompleto, Toast.LENGTH_SHORT).show();
                 
                 // Navegar a MainActivity
                 Intent intent = new Intent(LoginActivity.this, MainActivity.class);

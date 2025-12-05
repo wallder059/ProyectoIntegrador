@@ -207,13 +207,13 @@
                     android:textColorHint="@color/text_hint" />
             </com.google.android.material.textfield.TextInputLayout>
 
-            <!-- Rol Selection -->
+            <!-- Rol Selection - IMPORTANTE: Elige tu rol al registrarte porque no podrás cambiarlo después -->
             <TextView
                 android:id="@+id/rolLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:text="Tipo de cuenta:"
+                android:text="Tipo de cuenta (no se puede cambiar después):"
                 android:textColor="@color/black"
                 android:textSize="14sp"
                 android:textStyle="bold"
@@ -232,20 +232,20 @@
                 app:layout_constraintTop_toBottomOf="@+id/rolLabel">
 
                 <RadioButton
-                    android:id="@+id/rolCliente"
+                    android:id="@+id/renterRadioButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:checked="true"
-                    android:text="Cliente"
+                    android:text="Cliente (Arrendatario)"
                     android:textColor="@color/black" />
 
                 <RadioButton
-                    android:id="@+id/rolPrestador"
+                    android:id="@+id/providerRadioButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Prestador"
+                    android:text="Proveedor"
                     android:textColor="@color/black" />
             </RadioGroup>
 

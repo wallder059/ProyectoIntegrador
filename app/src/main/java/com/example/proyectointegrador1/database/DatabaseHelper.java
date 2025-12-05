@@ -602,7 +602,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             android.util.Log.e("DatabaseHelper", "✗ EXCEPCIÓN al insertar maquinaria: " + e.getMessage(), e);
             e.printStackTrace();
         } finally {
-            db.close();
+        db.close();
         }
         return id;
     }

@@ -53,126 +53,108 @@ public class MaquinariaCardAdapter extends RecyclerView.Adapter<MaquinariaCardAd
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Maquinaria maquinaria = maquinarias.get(position);
         
+        // SOLO mostrar los campos que se envían al backend: title, description, category, tarifaBase
         holder.nombreTextView.setText(maquinaria.getNombre());
         holder.descripcionTextView.setText(maquinaria.getDescripcion());
         
         // Mostrar categoría
         if (maquinaria.getCategoria() != null) {
-            holder.categoriaTextView.setText(maquinaria.getCategoria());
+            String categoriaTexto = maquinaria.getCategoria();
+            // Convertir a formato legible
+            if (Maquinaria.CATEGORIA_CANA.equals(categoriaTexto)) {
+                holder.categoriaTextView.setText("Caña");
+            } else if (Maquinaria.CATEGORIA_SEMILLAS.equals(categoriaTexto)) {
+                holder.categoriaTextView.setText("Semillas");
+            } else if (Maquinaria.CATEGORIA_SERVICIO.equals(categoriaTexto)) {
+                holder.categoriaTextView.setText("Servicios");
+            } else {
+                holder.categoriaTextView.setText(categoriaTexto);
+            }
         } else {
             holder.categoriaTextView.setText("");
         }
         
-        // Mostrar método de pago
-        String metodoPago = "Método: ";
-        if (maquinaria.getMetodoPago() != null) {
-            switch (maquinaria.getMetodoPago()) {
-                case Maquinaria.METODO_POR_DIAS:
-                    metodoPago += "Por Días";
-                    break;
-                case Maquinaria.METODO_POR_HECTAREAS:
-                    metodoPago += "Por Hectáreas";
-                    if (maquinaria.getAreaHectareas() > 0) {
-                        metodoPago += String.format(Locale.getDefault(), " (%.2f ha)", maquinaria.getAreaHectareas());
-                    }
-                    break;
-                case Maquinaria.METODO_FIJO:
-                    metodoPago += "Precio Fijo";
-                    break;
-                default:
-                    metodoPago += "Por Días";
-            }
-        } else {
-            metodoPago += "Por Días";
-        }
-        holder.metodoPagoTextView.setText(metodoPago);
-        
-        // Mostrar fechas disponibles
-        if (maquinaria.getFechasDisponibles() != null && !maquinaria.getFechasDisponibles().isEmpty()) {
-            android.util.Log.d("MaquinariaCardAdapter", "Fechas disponibles encontradas: " + maquinaria.getFechasDisponibles().size());
-            if (maquinaria.getFechasDisponibles().size() >= 2) {
-                Date fechaInicio = maquinaria.getFechasDisponibles().get(0);
-                Date fechaFin = maquinaria.getFechasDisponibles().get(maquinaria.getFechasDisponibles().size() - 1);
-                // Formato más corto para las cards
-                SimpleDateFormat shortFormat = new SimpleDateFormat("dd/MM", Locale.getDefault());
-                String fechasStr = "Disponible: " + shortFormat.format(fechaInicio) + " - " + shortFormat.format(fechaFin);
-                holder.fechasTextView.setText(fechasStr);
-                android.util.Log.d("MaquinariaCardAdapter", "Fechas mostradas: " + fechasStr);
-            } else {
-                Date fechaInicio = maquinaria.getFechasDisponibles().get(0);
-                SimpleDateFormat shortFormat = new SimpleDateFormat("dd/MM", Locale.getDefault());
-                holder.fechasTextView.setText("Disponible: " + shortFormat.format(fechaInicio));
-            }
-        } else {
-            android.util.Log.d("MaquinariaCardAdapter", "No hay fechas disponibles para mostrar");
-            holder.fechasTextView.setText("Disponible: Consultar");
+        // Ocultar campos que no se envían al backend
+        if (holder.metodoPagoTextView != null) {
+            holder.metodoPagoTextView.setVisibility(android.view.View.GONE);
         }
         
-        // Mostrar placas
-        if (maquinaria.getPlacas() != null && !maquinaria.getPlacas().isEmpty()) {
-            StringBuilder placasStr = new StringBuilder("🔖 ");
-            for (int i = 0; i < maquinaria.getPlacas().size() && i < 2; i++) {
-                Placa placa = maquinaria.getPlacas().get(i);
-                if (i > 0) placasStr.append(", ");
-                placasStr.append(placa.getNumero());
-            }
-            if (maquinaria.getPlacas().size() > 2) {
-                placasStr.append(" +").append(maquinaria.getPlacas().size() - 2).append(" más");
-            }
-            holder.placasTextView.setText(placasStr.toString());
-            holder.placasTextView.setVisibility(android.view.View.VISIBLE);
-        } else {
+        // Ocultar fechas - no se envía en el POST
+        if (holder.fechasTextView != null) {
+            holder.fechasTextView.setVisibility(android.view.View.GONE);
+        }
+        
+        // Ocultar placas - no se envía en el POST
+        if (holder.placasTextView != null) {
             holder.placasTextView.setVisibility(android.view.View.GONE);
         }
         
-        // Mostrar precio según método de pago
-        String precioStr;
-        String precioFormateado = String.format(Locale.getDefault(), "Bs. %.2f", maquinaria.getPrecioPorDia());
-        if (maquinaria.getMetodoPago() != null && maquinaria.getMetodoPago().equals(Maquinaria.METODO_POR_HECTAREAS)) {
-            precioStr = precioFormateado + "/ha";
-        } else if (maquinaria.getMetodoPago() != null && maquinaria.getMetodoPago().equals(Maquinaria.METODO_FIJO)) {
-            precioStr = precioFormateado;
-        } else {
-            precioStr = precioFormateado + "/día";
-        }
+        // Mostrar precio (tarifaBase) - solo mostrar el precio base
+        String precioStr = String.format(Locale.getDefault(), "Bs. %.2f", maquinaria.getPrecioPorDia());
         holder.precioTextView.setText(precioStr);
         
-        // Cargar imagen desde ruta o URI
+        // Cargar imagen desde URL HTTP (retornada por el backend) o ruta local
         if (maquinaria.getImagenes() != null && !maquinaria.getImagenes().isEmpty()) {
             String imagenPath = maquinaria.getImagenes().get(0);
+            android.util.Log.d("MaquinariaCardAdapter", "=== Cargando imagen para máquina: " + maquinaria.getNombre() + " ===");
+            android.util.Log.d("MaquinariaCardAdapter", "Total de fotos: " + maquinaria.getImagenes().size());
+            android.util.Log.d("MaquinariaCardAdapter", "Primera foto: " + imagenPath);
+            
             if (imagenPath != null && !imagenPath.isEmpty()) {
-                try {
-                    Bitmap bitmap = null;
-                    
-                    // Verificar si es una ruta de archivo interno
-                    File imageFile = new File(imagenPath);
-                    if (imageFile.exists()) {
-                        // Cargar desde archivo interno
-                        bitmap = BitmapFactory.decodeFile(imagenPath);
-                    } else {
-                        // Intentar cargar desde URI de contenido
-                        try {
-                            Uri uri = Uri.parse(imagenPath);
-                            bitmap = MediaStore.Images.Media.getBitmap(
-                                    holder.itemView.getContext().getContentResolver(), uri);
-                        } catch (Exception e) {
-                            android.util.Log.w("MaquinariaCardAdapter", "No se pudo cargar imagen desde URI: " + imagenPath);
+                // Verificar si es una URL HTTP/HTTPS
+                if (imagenPath.startsWith("http://") || imagenPath.startsWith("https://")) {
+                    // Es una URL del servidor - usar Glide para cargar desde internet
+                    android.util.Log.d("MaquinariaCardAdapter", "✓ Es una URL HTTP/HTTPS - usando Glide para cargar desde internet");
+                    com.bumptech.glide.Glide.with(holder.itemView.getContext())
+                        .load(imagenPath)
+                        .placeholder(android.R.drawable.ic_menu_gallery)
+                        .error(android.R.drawable.ic_menu_gallery)
+                        .centerCrop()
+                        .into(holder.imagenImageView);
+                    android.util.Log.d("MaquinariaCardAdapter", "Glide configurado para cargar: " + imagenPath);
+                } else {
+                    // Es una ruta local o URI - cargar desde archivo/URI
+                    android.util.Log.d("MaquinariaCardAdapter", "Es una ruta local o URI - intentando cargar desde archivo");
+                    try {
+                        Bitmap bitmap = null;
+                        
+                        // Verificar si es una ruta de archivo interno
+                        File imageFile = new File(imagenPath);
+                        if (imageFile.exists()) {
+                            // Cargar desde archivo interno
+                            android.util.Log.d("MaquinariaCardAdapter", "✓ Archivo encontrado: " + imagenPath);
+                            bitmap = BitmapFactory.decodeFile(imagenPath);
+                        } else {
+                            // Intentar cargar desde URI de contenido
+                            android.util.Log.d("MaquinariaCardAdapter", "Archivo no encontrado, intentando como URI: " + imagenPath);
+                            try {
+                                Uri uri = Uri.parse(imagenPath);
+                                bitmap = MediaStore.Images.Media.getBitmap(
+                                        holder.itemView.getContext().getContentResolver(), uri);
+                                android.util.Log.d("MaquinariaCardAdapter", "✓ Imagen cargada desde URI");
+                            } catch (Exception e) {
+                                android.util.Log.w("MaquinariaCardAdapter", "✗ No se pudo cargar imagen desde URI: " + imagenPath + " - " + e.getMessage());
+                            }
                         }
-                    }
-                    
-                    if (bitmap != null) {
-                        holder.imagenImageView.setImageBitmap(bitmap);
-                    } else {
+                        
+                        if (bitmap != null) {
+                            holder.imagenImageView.setImageBitmap(bitmap);
+                            android.util.Log.d("MaquinariaCardAdapter", "✓ Imagen mostrada desde archivo local");
+                        } else {
+                            android.util.Log.w("MaquinariaCardAdapter", "✗ No se pudo cargar la imagen, mostrando placeholder");
+                            holder.imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
+                        }
+                    } catch (Exception e) {
+                        android.util.Log.e("MaquinariaCardAdapter", "✗ Error cargando imagen local: " + e.getMessage(), e);
                         holder.imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
                     }
-                } catch (Exception e) {
-                    android.util.Log.e("MaquinariaCardAdapter", "Error cargando imagen: " + e.getMessage());
-                    holder.imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
                 }
             } else {
+                android.util.Log.w("MaquinariaCardAdapter", "✗ La URL/ruta de imagen está vacía");
                 holder.imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
             }
         } else {
+            android.util.Log.d("MaquinariaCardAdapter", "✗ No hay imágenes para la máquina: " + maquinaria.getNombre());
             holder.imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
         }
         

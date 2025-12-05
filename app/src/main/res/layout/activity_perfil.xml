@@ -201,6 +201,19 @@
                         android:textSize="14sp"
                         android:textColor="@color/dark_gray"
                         android:lineSpacingExtra="4dp" />
+                    
+                    <!-- Botón para cambiar a Proveedor (solo para RENTER) -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/cambiarAProveedorButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Convertirse en Proveedor"
+                        android:textSize="14sp"
+                        android:backgroundTint="@color/primary_green"
+                        android:textColor="@color/white"
+                        android:layout_marginTop="16dp"
+                        android:visibility="gone"
+                        app:cornerRadius="8dp" />
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 

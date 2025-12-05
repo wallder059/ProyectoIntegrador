@@ -52,7 +52,7 @@
                         android:layout_weight="1"
                         android:text="Publicar Maquinaria"
                         android:textSize="26sp"
-                        android:textStyle="bold"
+                android:textStyle="bold"
                         android:textColor="@color/white" />
                 </LinearLayout>
             </LinearLayout>
@@ -112,25 +112,6 @@
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/nombreEditText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="text"
-                    android:textColor="@color/black"
-                    android:textColorHint="@color/black" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <!-- Tipo -->
-            <com.google.android.material.textfield.TextInputLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/tipo"
-                android:textColorHint="@color/black"
-                app:boxBackgroundColor="@color/background_light"
-                android:layout_marginBottom="16dp"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/tipoEditText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:inputType="text"
@@ -363,45 +344,6 @@
                     android:textColor="@color/black"
                     android:textColorHint="@color/black" />
             </com.google.android.material.textfield.TextInputLayout>
-
-            <!-- Sección de Placas (Opcional) -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="🔖 Placas de Identificación (Opcional)"
-                android:textSize="17sp"
-                android:textStyle="bold"
-                android:textColor="@color/primary_green"
-                android:layout_marginTop="16dp"
-                android:layout_marginBottom="8dp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Puedes agregar placas de la maquinaria para mayor seguridad. Usa el botón para reconocer automáticamente desde una imagen."
-                android:textSize="12sp"
-                android:textColor="@color/black"
-                android:layout_marginBottom="16dp" />
-
-            <!-- Lista de placas -->
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/placasRecyclerView"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:nestedScrollingEnabled="false" />
-
-            <!-- Botón para agregar placa -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/agregarPlacaButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="+ Agregar Placa"
-                android:textSize="14sp"
-                android:backgroundTint="@color/primary_green"
-                android:textColor="@color/white"
-                app:cornerRadius="12dp"
-                android:layout_marginBottom="16dp" />
 
         </LinearLayout>
     </ScrollView>

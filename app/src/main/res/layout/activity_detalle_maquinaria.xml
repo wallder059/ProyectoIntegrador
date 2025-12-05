@@ -57,27 +57,27 @@
                     android:layout_marginBottom="8dp" />
 
 
-                <!-- Categoría -->
-                <TextView
-                    android:id="@+id/categoriaTextView"
+            <!-- Categoría -->
+            <TextView
+                android:id="@+id/categoriaTextView"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                android:layout_height="wrap_content"
                     android:layout_marginBottom="4dp"
-                    android:text="Categoría: SEMILLAS"
+                android:text="Categoría: SEMILLAS"
                     android:textColor="@color/text_secondary"
                     android:textSize="16sp" />
 
-                <!-- Tipo -->
-                <TextView
-                    android:id="@+id/tipoTextView"
+            <!-- Tipo -->
+            <TextView
+                android:id="@+id/tipoTextView"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
-                    android:text="Tipo: COSECHADORA"
+                android:text="Tipo: COSECHADORA"
                     android:textColor="@color/text_secondary"
                     android:textSize="16sp" />
 
-                <!-- Método de Pago -->
+            <!-- Método de Pago -->
                 <androidx.cardview.widget.CardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -86,52 +86,52 @@
                     app:cardElevation="2dp"
                     app:cardBackgroundColor="@color/background_category">
 
-                    <TextView
-                        android:id="@+id/metodoPagoTextView"
+            <TextView
+                android:id="@+id/metodoPagoTextView"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Método de Pago: Por Días"
+                android:layout_height="wrap_content"
+                android:text="Método de Pago: Por Días"
                         android:textColor="@color/primary_green"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
+                android:textSize="16sp"
+                android:textStyle="bold"
                         android:padding="12dp" />
                 </androidx.cardview.widget.CardView>
 
-                <!-- Área (solo si método es por hectáreas) -->
-                <TextView
-                    android:id="@+id/areaTextView"
+            <!-- Área (solo si método es por hectáreas) -->
+            <TextView
+                android:id="@+id/areaTextView"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
-                    android:text=""
+                android:text=""
                     android:textColor="@color/text_secondary"
-                    android:textSize="14sp"
+                android:textSize="14sp"
                     android:visibility="gone" />
 
-                <!-- Precio -->
-                <TextView
-                    android:id="@+id/precioTextView"
+            <!-- Precio -->
+            <TextView
+                android:id="@+id/precioTextView"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
                     android:text="Bs. 50.00/día"
                     android:textColor="@color/accent_orange"
                     android:textSize="24sp"
                     android:textStyle="bold" />
 
-                <!-- Fechas Disponibles -->
-                <TextView
-                    android:id="@+id/fechasDisponiblesTextView"
+            <!-- Fechas Disponibles -->
+            <TextView
+                android:id="@+id/fechasDisponiblesTextView"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
                     android:text="📅 Disponible: 01/01/2024 - 31/01/2024"
                     android:textColor="@color/text_secondary"
                     android:textSize="14sp" />
 
-                <!-- Ubicación -->
-                <TextView
-                    android:id="@+id/ubicacionTextView"
+            <!-- Ubicación -->
+            <TextView
+                android:id="@+id/ubicacionTextView"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="16dp"
@@ -155,12 +155,12 @@
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/placasRecyclerView"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                android:layout_height="wrap_content"
                     android:layout_marginBottom="16dp"
                     android:nestedScrollingEnabled="false"
                     android:visibility="gone" />
 
-                <!-- Descripción -->
+            <!-- Descripción -->
                 <androidx.cardview.widget.CardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -169,42 +169,42 @@
                     app:cardElevation="2dp"
                     app:cardBackgroundColor="@color/background_card">
 
-                    <TextView
-                        android:id="@+id/descripcionTextView"
+            <TextView
+                android:id="@+id/descripcionTextView"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Descripción detallada de la maquinaria..."
+                android:layout_height="wrap_content"
+                android:text="Descripción detallada de la maquinaria..."
                         android:textColor="@color/text_primary"
                         android:textSize="15sp"
                         android:lineSpacingExtra="4dp"
                         android:padding="16dp" />
                 </androidx.cardview.widget.CardView>
 
-                <!-- Fechas de Reserva -->
-                <TextView
-                    android:id="@+id/tituloFechasTextView"
+            <!-- Fechas de Reserva -->
+            <TextView
+                android:id="@+id/tituloFechasTextView"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
                     android:text="📅 Seleccione las fechas de reserva:"
                     android:textColor="@color/text_primary"
-                    android:textSize="18sp"
+                android:textSize="18sp"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/fechaInicioTextView"
+            <TextView
+                android:id="@+id/fechaInicioTextView"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
-                    android:text="Fecha inicio: No seleccionada"
+                android:text="Fecha inicio: No seleccionada"
                     android:textColor="@color/text_secondary"
                     android:textSize="14sp" />
 
-                <TextView
-                    android:id="@+id/fechaFinTextView"
+            <TextView
+                android:id="@+id/fechaFinTextView"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Fecha fin: No seleccionada"
+                android:layout_height="wrap_content"
+                android:text="Fecha fin: No seleccionada"
                     android:textColor="@color/text_secondary"
                     android:textSize="14sp" />
 

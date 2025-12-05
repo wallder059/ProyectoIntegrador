@@ -20,10 +20,13 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.proyectointegrador1.DetalleMaquinariaActivity;
 import com.example.proyectointegrador1.HistorialReservasActivity;
 import com.example.proyectointegrador1.R;
+import com.example.proyectointegrador1.api.ApiClient;
 import com.example.proyectointegrador1.models.Maquinaria;
 import com.example.proyectointegrador1.models.Reserva;
-import com.example.proyectointegrador1.services.MaquinariaService;
-import com.example.proyectointegrador1.services.ReservaService;
+import com.example.proyectointegrador1.models.enums.BookingStatus;
+import com.example.proyectointegrador1.services.ApiBookingService;
+import com.example.proyectointegrador1.services.ApiMachineService;
+import com.example.proyectointegrador1.utils.ModelConverter;
 
 import java.io.File;
 import java.text.NumberFormat;
@@ -39,7 +42,7 @@ public class ReservaAdapter extends RecyclerView.Adapter<ReservaAdapter.ViewHold
     private boolean esPrestador;
     private SimpleDateFormat dateFormat;
     private NumberFormat currencyFormat;
-    private MaquinariaService maquinariaService;
+    private ApiMachineService apiMachineService;
 
     public ReservaAdapter(List<Reserva> reservas, Context context, boolean esPrestador) {
         this.reservas = reservas;
@@ -47,7 +50,8 @@ public class ReservaAdapter extends RecyclerView.Adapter<ReservaAdapter.ViewHold
         this.esPrestador = esPrestador;
         this.dateFormat = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
         this.currencyFormat = null; // No usaremos NumberFormat, usaremos formato personalizado
-        this.maquinariaService = new MaquinariaService(context);
+        ApiClient.init(context); // Inicializar API Client
+        this.apiMachineService = new ApiMachineService(context);
     }
 
     @NonNull
@@ -62,10 +66,12 @@ public class ReservaAdapter extends RecyclerView.Adapter<ReservaAdapter.ViewHold
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Reserva reserva = reservas.get(position);
         
-        // Cargar información de la maquinaria
-        maquinariaService.getMaquinariaById(reserva.getMaquinariaId(), new MaquinariaService.SingleMaquinariaCallback() {
+        // Cargar información de la maquinaria usando la API
+        apiMachineService.getMachineById(reserva.getMaquinariaId(), new ApiMachineService.MachineCallback() {
             @Override
-            public void onSuccess(Maquinaria maquinaria) {
+            public void onSuccess(com.example.proyectointegrador1.api.models.dto.MachineDetailDto machineDto) {
+                // Convertir DTO a modelo antiguo
+                Maquinaria maquinaria = ModelConverter.toMaquinaria(machineDto);
                 if (maquinaria != null) {
                     holder.nombreMaquinariaTextView.setText(maquinaria.getNombre());
                     holder.categoriaTextView.setText(maquinaria.getCategoria());
@@ -226,10 +232,28 @@ public class ReservaAdapter extends RecyclerView.Adapter<ReservaAdapter.ViewHold
     }
 
     private void actualizarEstado(Reserva reserva, String nuevoEstado, int position) {
-        ReservaService service = new ReservaService(context);
-        service.actualizarEstadoReserva(reserva.getId(), nuevoEstado, new ReservaService.ReservaCallback() {
+        // Convertir string de estado a BookingStatus enum
+        BookingStatus statusEnum = null;
+        if (Reserva.ESTADO_CANCELADA.equals(nuevoEstado)) {
+            statusEnum = BookingStatus.Canceled;
+        } else if (Reserva.ESTADO_CONFIRMADA.equals(nuevoEstado)) {
+            statusEnum = BookingStatus.Confirmed;
+        } else if (Reserva.ESTADO_COMPLETADA.equals(nuevoEstado)) {
+            statusEnum = BookingStatus.Finished;
+        } else if (Reserva.ESTADO_PENDIENTE.equals(nuevoEstado)) {
+            statusEnum = BookingStatus.Pending;
+        }
+        
+        if (statusEnum == null) {
+            android.widget.Toast.makeText(context, "Estado inválido", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        ApiClient.init(context);
+        ApiBookingService service = new ApiBookingService(context);
+        service.updateBookingStatus(reserva.getId(), statusEnum, new ApiBookingService.VoidCallback() {
             @Override
-            public void onSuccess(Reserva reservaActualizada) {
+            public void onSuccess() {
                 reserva.setEstado(nuevoEstado);
                 notifyItemChanged(position);
                 if (context instanceof HistorialReservasActivity) {

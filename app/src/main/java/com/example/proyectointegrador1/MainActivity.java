@@ -34,12 +34,16 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.proyectointegrador1.adapters.MaquinariaCardAdapter;
+import com.example.proyectointegrador1.api.ApiClient;
+import com.example.proyectointegrador1.api.models.dto.MachineDetailDto;
 import com.example.proyectointegrador1.models.Maquinaria;
 import com.example.proyectointegrador1.models.Usuario;
+import com.example.proyectointegrador1.models.enums.MachineCategory;
 import com.example.proyectointegrador1.services.AuthService;
-import com.example.proyectointegrador1.services.MaquinariaService;
+import com.example.proyectointegrador1.services.ApiMachineService;
 import com.example.proyectointegrador1.utils.BottomBarHelper;
 import com.example.proyectointegrador1.utils.CarritoManager;
+import com.example.proyectointegrador1.utils.ModelConverter;
 import com.example.proyectointegrador1.utils.SessionManager;
 
 import java.text.SimpleDateFormat;
@@ -52,7 +56,7 @@ public class MainActivity extends AppCompatActivity {
 
     private SessionManager sessionManager;
     private AuthService authService;
-    private MaquinariaService maquinariaService;
+    private ApiMachineService apiMachineService;
     private CarritoManager carritoManager;
     
     private EditText searchEditText;
@@ -94,7 +98,8 @@ public class MainActivity extends AppCompatActivity {
         // Inicializar servicios
         sessionManager = new SessionManager(this);
         authService = new AuthService(this);
-        maquinariaService = new MaquinariaService(this);
+        ApiClient.init(this); // Inicializar API Client
+        apiMachineService = new ApiMachineService(this);
         carritoManager = new CarritoManager(this);
         dateFormat = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
         
@@ -136,6 +141,9 @@ public class MainActivity extends AppCompatActivity {
         // Configurar búsqueda
         setupSearch();
         
+        // Resetear filtro para mostrar todas las categorías al iniciar
+        categoriaFiltro = null;
+        
         // Cargar maquinarias
         cargarMaquinarias();
         
@@ -154,9 +162,12 @@ public class MainActivity extends AppCompatActivity {
             finish();
             return;
         }
-        // Recargar maquinarias cuando se vuelve a la actividad
-        // (útil cuando se publica una nueva maquinaria)
-        cargarMaquinarias();
+        // Si no hay filtro activo, asegurar que se muestren todas las categorías
+        if (categoriaFiltro == null && (searchEditText.getText() == null || searchEditText.getText().toString().trim().isEmpty())) {
+            // Recargar maquinarias cuando se vuelve a la actividad
+            // (útil cuando se publica una nueva maquinaria)
+            cargarMaquinarias();
+        }
     }
     
     private void hacerCardsXMLClickeables() {
@@ -234,8 +245,11 @@ public class MainActivity extends AppCompatActivity {
             // Mostrar switch y textos relacionados para prestadores
             if (navSwitchModoCliente != null) {
                 navSwitchModoCliente.setVisibility(View.VISIBLE);
-                navSwitchModoCliente.setChecked(sessionManager.isVerComoCliente() || 
-                    (sessionManager.getCurrentUser() != null && sessionManager.getCurrentUser().isVerComoCliente()));
+                // Por defecto, los proveedores NO están en modo cliente (para que vean interfaz de proveedor)
+                boolean verComoCliente = sessionManager.isVerComoCliente() || 
+                    (sessionManager.getCurrentUser() != null && sessionManager.getCurrentUser().isVerComoCliente());
+                navSwitchModoCliente.setChecked(verComoCliente);
+                android.util.Log.d("MainActivity", "Proveedor detectado - modo cliente: " + verComoCliente);
                 navSwitchModoCliente.setOnCheckedChangeListener((buttonView, isChecked) -> {
                     actualizarModoCliente(isChecked);
                 });
@@ -425,7 +439,7 @@ public class MainActivity extends AppCompatActivity {
         android.util.Log.w("MainActivity", "⚠ No se pudo cargar imagen de " + tipo + ". Intentados: " + java.util.Arrays.toString(nombres));
         // Si no se encuentra ninguna imagen, mantener el icono por defecto
     }
-    
+
     private void setupCategorias() {
         // Categoría 1 - Caña
         category1.setOnClickListener(new View.OnClickListener() {
@@ -460,10 +474,27 @@ public class MainActivity extends AppCompatActivity {
             // Mostrar todas
             mostrarMaquinariasAgrupadas();
         } else {
-            // Filtrar por categoría
-            maquinariaService.getMaquinariasByCategoria(categoria, new MaquinariaService.MaquinariaCallback() {
+            // OCULTAR TODAS LAS SECCIONES INMEDIATAMENTE antes de hacer la llamada a la API
+            // Esto evita que se vean las secciones anteriores mientras se carga la nueva categoría
+            ocultarTodasLasSecciones();
+            limpiarContenedores();
+            
+            // Convertir categoría string a enum
+            MachineCategory categoryEnum = null;
+            if (Maquinaria.CATEGORIA_SEMILLAS.equals(categoria)) {
+                categoryEnum = MachineCategory.Semillas;
+            } else if (Maquinaria.CATEGORIA_CANA.equals(categoria)) {
+                categoryEnum = MachineCategory.Caña;
+            } else if (Maquinaria.CATEGORIA_SERVICIO.equals(categoria)) {
+                categoryEnum = MachineCategory.Servicios;
+            }
+            
+            // Filtrar por categoría usando la API
+            apiMachineService.searchMachines(null, null, null, categoryEnum, new ApiMachineService.MachinesCallback() {
                 @Override
-                public void onSuccess(List<Maquinaria> maquinarias) {
+                public void onSuccess(List<com.example.proyectointegrador1.api.models.dto.MachineDetailDto> machines) {
+                    // Convertir DTOs a modelos antiguos
+                    List<Maquinaria> maquinarias = ModelConverter.toMaquinariaList(machines);
                     // Mostrar solo las de esta categoría
                     mostrarMaquinariasFiltradas(maquinarias, categoria);
                 }
@@ -473,6 +504,29 @@ public class MainActivity extends AppCompatActivity {
                     Toast.makeText(MainActivity.this, "Error: " + error, Toast.LENGTH_SHORT).show();
                 }
             });
+        }
+    }
+    
+    /**
+     * Oculta todas las secciones de categorías inmediatamente
+     */
+    private void ocultarTodasLasSecciones() {
+        section1Title.setVisibility(View.GONE);
+        section2Title.setVisibility(View.GONE);
+        section3Title.setVisibility(View.GONE);
+        
+        View semillaScrollView = findViewById(R.id.semillaScrollView);
+        View canaScrollView = findViewById(R.id.canaScrollView);
+        View servicioScrollView = findViewById(R.id.servicioScrollView);
+        
+        if (semillaScrollView != null) {
+            semillaScrollView.setVisibility(View.GONE);
+        }
+        if (canaScrollView != null) {
+            canaScrollView.setVisibility(View.GONE);
+        }
+        if (servicioScrollView != null) {
+            servicioScrollView.setVisibility(View.GONE);
         }
     }
 
@@ -489,12 +543,14 @@ public class MainActivity extends AppCompatActivity {
             menuButton.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    // Recargar MainActivity
+                    // Resetear filtro y mostrar todas las categorías
+                    categoriaFiltro = null;
+                    searchEditText.setText("");
                     cargarMaquinarias();
                 }
             });
         }
-        
+
         // Para prestadores, agregar funcionalidad al drawer para publicar
         // Ya está implementado en el Navigation Drawer
     }
@@ -523,27 +579,53 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void cargarMaquinarias() {
-        maquinariaService.getAllMaquinarias(new MaquinariaService.MaquinariaCallback() {
+        // Buscar todas las máquinas usando la API (sin filtros)
+        apiMachineService.searchMachines(null, null, null, null, new ApiMachineService.MachinesCallback() {
             @Override
-            public void onSuccess(List<Maquinaria> maquinarias) {
-                todasLasMaquinarias = maquinarias;
+            public void onSuccess(List<com.example.proyectointegrador1.api.models.dto.MachineDetailDto> machines) {
+                android.util.Log.d("MainActivity", "API retornó " + (machines != null ? machines.size() : 0) + " máquinas");
+                
+                // Convertir DTOs a modelos antiguos para mantener compatibilidad
+                todasLasMaquinarias = ModelConverter.toMaquinariaList(machines);
+                
                 // Filtrar nulls por si acaso
                 if (todasLasMaquinarias != null) {
                     todasLasMaquinarias.removeIf(m -> m == null);
                 }
-                filtrarPorCategoria();
-                mostrarMaquinariasAgrupadas();
                 
-                // Debug: mostrar cantidad
+                // Debug: mostrar cantidad y categorías
                 if (todasLasMaquinarias != null && !todasLasMaquinarias.isEmpty()) {
-                    android.util.Log.d("MainActivity", "Maquinarias cargadas: " + todasLasMaquinarias.size());
+                    android.util.Log.d("MainActivity", "Maquinarias cargadas desde API: " + todasLasMaquinarias.size());
+                    for (Maquinaria m : todasLasMaquinarias) {
+                        android.util.Log.d("MainActivity", "- Máquina: " + m.getNombre() + ", Categoría: " + m.getCategoria());
+                    }
+                } else {
+                    android.util.Log.w("MainActivity", "No se cargaron máquinas o la lista está vacía");
+                }
+                
+                // Asegurar que no hay filtro activo al cargar todas las máquinas
+                categoriaFiltro = null;
+                
+                // Filtrar y mostrar
+                filtrarPorCategoria();
+                android.util.Log.d("MainActivity", "Después de filtrar - Semillas: " + 
+                    (maquinariasSemilla != null ? maquinariasSemilla.size() : 0) +
+                    ", Caña: " + (maquinariasCana != null ? maquinariasCana.size() : 0) +
+                    ", Servicio: " + (maquinariasServicio != null ? maquinariasServicio.size() : 0));
+                
+                // Mostrar todas las categorías agrupadas (solo si no hay filtro activo)
+                if (categoriaFiltro == null) {
+                    mostrarMaquinariasAgrupadas();
+                } else {
+                    // Si hay filtro, mostrar solo esa categoría
+                    mostrarMaquinariasFiltradas(todasLasMaquinarias, categoriaFiltro);
                 }
             }
 
             @Override
             public void onError(String error) {
                 // Si no hay datos, mostrar mensaje
-                android.util.Log.e("MainActivity", "Error cargando maquinarias: " + error);
+                android.util.Log.e("MainActivity", "Error cargando maquinarias desde API: " + error);
                 Toast.makeText(MainActivity.this, 
                         "No hay maquinarias disponibles. " + error, 
                         Toast.LENGTH_LONG).show();
@@ -556,33 +638,90 @@ public class MainActivity extends AppCompatActivity {
         maquinariasCana = new ArrayList<>();
         maquinariasServicio = new ArrayList<>();
         
+        android.util.Log.d("MainActivity", "=== FILTRADO POR CATEGORÍA ===");
+        android.util.Log.d("MainActivity", "Total de máquinas a filtrar: " + (todasLasMaquinarias != null ? todasLasMaquinarias.size() : 0));
+        
         if (todasLasMaquinarias != null) {
             for (Maquinaria m : todasLasMaquinarias) {
-                if (m == null) continue; // Saltar si es null
-                if (Maquinaria.CATEGORIA_SEMILLAS.equals(m.getCategoria())) {
+                if (m == null) {
+                    android.util.Log.w("MainActivity", "Máquina null encontrada, saltando...");
+                    continue; // Saltar si es null
+                }
+                
+                String categoria = m.getCategoria();
+                if (categoria == null) {
+                    android.util.Log.w("MainActivity", "⚠ Máquina '" + m.getNombre() + "' tiene categoría null");
+                    continue;
+                }
+                
+                // Normalizar categoría (trim y comparación más flexible)
+                categoria = categoria.trim();
+                
+                android.util.Log.d("MainActivity", "Procesando máquina: '" + m.getNombre() + "' → Categoría: '" + categoria + "'");
+                
+                // Comparar con constantes exactas
+                if (Maquinaria.CATEGORIA_SEMILLAS.equals(categoria)) {
                     maquinariasSemilla.add(m);
-                } else if (Maquinaria.CATEGORIA_CANA.equals(m.getCategoria())) {
+                    android.util.Log.d("MainActivity", "✓✓✓ Máquina '" + m.getNombre() + "' agregada a SEMILLAS");
+                } else if (Maquinaria.CATEGORIA_CANA.equals(categoria)) {
                     maquinariasCana.add(m);
-                } else if (Maquinaria.CATEGORIA_SERVICIO.equals(m.getCategoria())) {
+                    android.util.Log.d("MainActivity", "✓✓✓ Máquina '" + m.getNombre() + "' agregada a CAÑA");
+                } else if (Maquinaria.CATEGORIA_SERVICIO.equals(categoria)) {
+                    maquinariasServicio.add(m);
+                    android.util.Log.d("MainActivity", "✓✓✓ Máquina '" + m.getNombre() + "' agregada a SERVICIO");
+                } else {
+                    android.util.Log.w("MainActivity", "⚠⚠⚠ Máquina '" + m.getNombre() + "' tiene categoría desconocida: '" + categoria + "'");
+                    android.util.Log.w("MainActivity", "  Comparando con: SEMILLAS='" + Maquinaria.CATEGORIA_SEMILLAS + "', CAÑA='" + Maquinaria.CATEGORIA_CANA + "', SERVICIO='" + Maquinaria.CATEGORIA_SERVICIO + "'");
+                    // Agregar a servicio por defecto si no coincide
                     maquinariasServicio.add(m);
                 }
             }
         }
+        
+        android.util.Log.d("MainActivity", "=== RESULTADO DEL FILTRADO ===");
+        android.util.Log.d("MainActivity", "Semillas: " + maquinariasSemilla.size());
+        android.util.Log.d("MainActivity", "Caña: " + maquinariasCana.size());
+        android.util.Log.d("MainActivity", "Servicio: " + maquinariasServicio.size());
+        android.util.Log.d("MainActivity", "===============================");
     }
 
     private void mostrarMaquinariasAgrupadas() {
+        android.util.Log.d("MainActivity", "mostrarMaquinariasAgrupadas() - Semillas: " + 
+            (maquinariasSemilla != null ? maquinariasSemilla.size() : 0) +
+            ", Caña: " + (maquinariasCana != null ? maquinariasCana.size() : 0) +
+            ", Servicio: " + (maquinariasServicio != null ? maquinariasServicio.size() : 0));
+        
+        // Asegurar que categoriaFiltro esté en null para mostrar todas
+        categoriaFiltro = null;
+        
         // Limpiar contenedores primero
         limpiarContenedores();
         
+        // Asegurar que todas las secciones estén inicialmente ocultas
+        // Luego mostraremos solo las que tengan contenido
+        section1Title.setVisibility(View.GONE);
+        section2Title.setVisibility(View.GONE);
+        section3Title.setVisibility(View.GONE);
+        findViewById(R.id.semillaScrollView).setVisibility(View.GONE);
+        findViewById(R.id.canaScrollView).setVisibility(View.GONE);
+        findViewById(R.id.servicioScrollView).setVisibility(View.GONE);
+        
         // Mostrar sección de semillas
         if (maquinariasSemilla != null && !maquinariasSemilla.isEmpty()) {
+            android.util.Log.d("MainActivity", "Mostrando sección de semillas con " + maquinariasSemilla.size() + " máquinas");
             section1Title.setText(getString(R.string.maquinaria_semilla));
             section1Title.setVisibility(View.VISIBLE);
-            findViewById(R.id.semillaScrollView).setVisibility(View.VISIBLE);
-            LinearLayout semillaContainer = (LinearLayout) ((android.widget.HorizontalScrollView) 
-                    findViewById(R.id.semillaScrollView)).getChildAt(0);
-            if (semillaContainer != null) {
-                crearCardsEnContenedor(maquinariasSemilla, semillaContainer);
+            View semillaScrollView = findViewById(R.id.semillaScrollView);
+            if (semillaScrollView != null) {
+                semillaScrollView.setVisibility(View.VISIBLE);
+                LinearLayout semillaContainer = (LinearLayout) ((android.widget.HorizontalScrollView) semillaScrollView).getChildAt(0);
+                if (semillaContainer != null) {
+                    crearCardsEnContenedor(maquinariasSemilla, semillaContainer);
+                } else {
+                    android.util.Log.e("MainActivity", "semillaContainer es null!");
+                }
+            } else {
+                android.util.Log.e("MainActivity", "semillaScrollView es null!");
             }
         } else {
             section1Title.setVisibility(View.GONE);
@@ -591,13 +730,20 @@ public class MainActivity extends AppCompatActivity {
         
         // Mostrar sección de caña
         if (maquinariasCana != null && !maquinariasCana.isEmpty()) {
+            android.util.Log.d("MainActivity", "Mostrando sección de caña con " + maquinariasCana.size() + " máquinas");
             section2Title.setText(getString(R.string.maquinaria_cana));
             section2Title.setVisibility(View.VISIBLE);
-            findViewById(R.id.canaScrollView).setVisibility(View.VISIBLE);
-            LinearLayout canaContainer = (LinearLayout) ((android.widget.HorizontalScrollView) 
-                    findViewById(R.id.canaScrollView)).getChildAt(0);
-            if (canaContainer != null) {
-                crearCardsEnContenedor(maquinariasCana, canaContainer);
+            View canaScrollView = findViewById(R.id.canaScrollView);
+            if (canaScrollView != null) {
+                canaScrollView.setVisibility(View.VISIBLE);
+                LinearLayout canaContainer = (LinearLayout) ((android.widget.HorizontalScrollView) canaScrollView).getChildAt(0);
+                if (canaContainer != null) {
+                    crearCardsEnContenedor(maquinariasCana, canaContainer);
+                } else {
+                    android.util.Log.e("MainActivity", "canaContainer es null!");
+                }
+            } else {
+                android.util.Log.e("MainActivity", "canaScrollView es null!");
             }
         } else {
             section2Title.setVisibility(View.GONE);
@@ -606,78 +752,87 @@ public class MainActivity extends AppCompatActivity {
         
         // Mostrar sección de servicio
         if (maquinariasServicio != null && !maquinariasServicio.isEmpty()) {
+            android.util.Log.d("MainActivity", "Mostrando sección de servicios con " + maquinariasServicio.size() + " máquinas");
             section3Title.setText("Servicios");
             section3Title.setVisibility(View.VISIBLE);
-            findViewById(R.id.servicioScrollView).setVisibility(View.VISIBLE);
-            LinearLayout servicioContainer = (LinearLayout) ((android.widget.HorizontalScrollView) 
-                    findViewById(R.id.servicioScrollView)).getChildAt(0);
-            if (servicioContainer != null) {
-                crearCardsEnContenedor(maquinariasServicio, servicioContainer);
+            View servicioScrollView = findViewById(R.id.servicioScrollView);
+            if (servicioScrollView != null) {
+                servicioScrollView.setVisibility(View.VISIBLE);
+                LinearLayout servicioContainer = (LinearLayout) ((android.widget.HorizontalScrollView) servicioScrollView).getChildAt(0);
+                if (servicioContainer != null) {
+                    crearCardsEnContenedor(maquinariasServicio, servicioContainer);
+                } else {
+                    android.util.Log.e("MainActivity", "servicioContainer es null!");
+                }
+            } else {
+                android.util.Log.e("MainActivity", "servicioScrollView es null!");
             }
         } else {
             section3Title.setVisibility(View.GONE);
             findViewById(R.id.servicioScrollView).setVisibility(View.GONE);
         }
+        
+        android.util.Log.d("MainActivity", "mostrarMaquinariasAgrupadas() completado");
     }
 
     private void mostrarMaquinariasFiltradas(List<Maquinaria> maquinarias, String categoria) {
+        // Asegurar que todas las secciones estén ocultas primero
+        ocultarTodasLasSecciones();
+        
+        // Limpiar contenedores
         limpiarContenedores();
         
-        if (maquinarias.isEmpty()) {
-            section1Title.setVisibility(View.GONE);
-            section2Title.setVisibility(View.GONE);
-            section3Title.setVisibility(View.GONE);
-            findViewById(R.id.semillaScrollView).setVisibility(View.GONE);
-            findViewById(R.id.canaScrollView).setVisibility(View.GONE);
-            findViewById(R.id.servicioScrollView).setVisibility(View.GONE);
+        if (maquinarias == null || maquinarias.isEmpty()) {
             Toast.makeText(this, "No hay maquinarias en esta categoría", Toast.LENGTH_SHORT).show();
             return;
         }
         
-        // Mostrar en la sección correspondiente
+        // Mostrar solo la sección correspondiente a la categoría seleccionada
         if (Maquinaria.CATEGORIA_SEMILLAS.equals(categoria)) {
+            section1Title.setText(getString(R.string.maquinaria_semilla));
             section1Title.setVisibility(View.VISIBLE);
-            section2Title.setVisibility(View.GONE);
-            section3Title.setVisibility(View.GONE);
-            findViewById(R.id.semillaScrollView).setVisibility(View.VISIBLE);
-            findViewById(R.id.canaScrollView).setVisibility(View.GONE);
-            findViewById(R.id.servicioScrollView).setVisibility(View.GONE);
-            crearCardsEnContenedor(maquinarias, 
-                    (LinearLayout) ((android.widget.HorizontalScrollView) 
-                            findViewById(R.id.semillaScrollView)).getChildAt(0));
+            View semillaScrollView = findViewById(R.id.semillaScrollView);
+            if (semillaScrollView != null) {
+                semillaScrollView.setVisibility(View.VISIBLE);
+                LinearLayout semillaContainer = (LinearLayout) ((android.widget.HorizontalScrollView) semillaScrollView).getChildAt(0);
+                if (semillaContainer != null) {
+                    crearCardsEnContenedor(maquinarias, semillaContainer);
+                }
+            }
         } else if (Maquinaria.CATEGORIA_CANA.equals(categoria)) {
-            section1Title.setVisibility(View.GONE);
+            section2Title.setText(getString(R.string.maquinaria_cana));
             section2Title.setVisibility(View.VISIBLE);
-            section3Title.setVisibility(View.GONE);
-            findViewById(R.id.semillaScrollView).setVisibility(View.GONE);
-            findViewById(R.id.canaScrollView).setVisibility(View.VISIBLE);
-            findViewById(R.id.servicioScrollView).setVisibility(View.GONE);
-            crearCardsEnContenedor(maquinarias, 
-                    (LinearLayout) ((android.widget.HorizontalScrollView) 
-                            findViewById(R.id.canaScrollView)).getChildAt(0));
+            View canaScrollView = findViewById(R.id.canaScrollView);
+            if (canaScrollView != null) {
+                canaScrollView.setVisibility(View.VISIBLE);
+                LinearLayout canaContainer = (LinearLayout) ((android.widget.HorizontalScrollView) canaScrollView).getChildAt(0);
+                if (canaContainer != null) {
+                    crearCardsEnContenedor(maquinarias, canaContainer);
+                }
+            }
         } else if (Maquinaria.CATEGORIA_SERVICIO.equals(categoria)) {
-            // Servicio
-            section1Title.setVisibility(View.GONE);
-            section2Title.setVisibility(View.GONE);
+            section3Title.setText("Servicios");
             section3Title.setVisibility(View.VISIBLE);
-            findViewById(R.id.semillaScrollView).setVisibility(View.GONE);
-            findViewById(R.id.canaScrollView).setVisibility(View.GONE);
-            findViewById(R.id.servicioScrollView).setVisibility(View.VISIBLE);
-            crearCardsEnContenedor(maquinarias, 
-                    (LinearLayout) ((android.widget.HorizontalScrollView) 
-                            findViewById(R.id.servicioScrollView)).getChildAt(0));
+            View servicioScrollView = findViewById(R.id.servicioScrollView);
+            if (servicioScrollView != null) {
+                servicioScrollView.setVisibility(View.VISIBLE);
+                LinearLayout servicioContainer = (LinearLayout) ((android.widget.HorizontalScrollView) servicioScrollView).getChildAt(0);
+                if (servicioContainer != null) {
+                    crearCardsEnContenedor(maquinarias, servicioContainer);
+                }
+            }
         } else {
-            // Otra categoría
+            // Otra categoría desconocida
             section1Title.setText("Maquinarias de " + categoria);
             section1Title.setVisibility(View.VISIBLE);
-            section2Title.setVisibility(View.GONE);
-            section3Title.setVisibility(View.GONE);
-            findViewById(R.id.semillaScrollView).setVisibility(View.VISIBLE);
-            findViewById(R.id.canaScrollView).setVisibility(View.GONE);
-            findViewById(R.id.servicioScrollView).setVisibility(View.GONE);
-            crearCardsEnContenedor(maquinarias, 
-                    (LinearLayout) ((android.widget.HorizontalScrollView) 
-                            findViewById(R.id.semillaScrollView)).getChildAt(0));
+            View semillaScrollView = findViewById(R.id.semillaScrollView);
+            if (semillaScrollView != null) {
+                semillaScrollView.setVisibility(View.VISIBLE);
+                LinearLayout semillaContainer = (LinearLayout) ((android.widget.HorizontalScrollView) semillaScrollView).getChildAt(0);
+                if (semillaContainer != null) {
+                    crearCardsEnContenedor(maquinarias, semillaContainer);
+                }
+            }
         }
     }
 
@@ -728,9 +883,25 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void buscarMaquinarias(String searchText) {
-        maquinariaService.searchMaquinarias(searchText, new MaquinariaService.MaquinariaCallback() {
+        // Nota: La API no tiene búsqueda por texto directamente
+        // Cargamos todas y filtramos localmente por título/descripción
+        apiMachineService.searchMachines(null, null, null, null, new ApiMachineService.MachinesCallback() {
             @Override
-            public void onSuccess(List<Maquinaria> maquinarias) {
+            public void onSuccess(List<com.example.proyectointegrador1.api.models.dto.MachineDetailDto> machines) {
+                // Convertir y filtrar localmente por texto de búsqueda
+                List<Maquinaria> todas = ModelConverter.toMaquinariaList(machines);
+                List<Maquinaria> maquinarias = new ArrayList<>();
+                
+                String searchLower = searchText.toLowerCase();
+                for (Maquinaria m : todas) {
+                    if (m != null && (
+                            (m.getNombre() != null && m.getNombre().toLowerCase().contains(searchLower)) ||
+                            (m.getDescripcion() != null && m.getDescripcion().toLowerCase().contains(searchLower))
+                    )) {
+                        maquinarias.add(m);
+                    }
+                }
+                
                 limpiarContenedores();
                 
                 if (maquinarias.isEmpty()) {
@@ -796,7 +967,8 @@ public class MainActivity extends AppCompatActivity {
                 View cardView = LayoutInflater.from(this).inflate(R.layout.item_maquinaria_card, container, false);
                 cardView.setTag("dynamic_card");
                 
-                // Configurar datos
+                // Configurar datos - SOLO los campos que se envían al backend:
+                // title, description, category, categoryData.tarifaBase
                 ImageView imagenImageView = cardView.findViewById(R.id.cardImage);
                 TextView categoriaTextView = cardView.findViewById(R.id.cardCategoria);
                 TextView nombreTextView = cardView.findViewById(R.id.cardTitle);
@@ -806,134 +978,98 @@ public class MainActivity extends AppCompatActivity {
                 TextView placasTextView = cardView.findViewById(R.id.cardPlacas);
                 TextView precioTextView = cardView.findViewById(R.id.cardPrecio);
                 
-                // Categoría
+                // Categoría - convertir a formato legible
                 if (categoriaTextView != null && maquinaria.getCategoria() != null) {
-                    categoriaTextView.setText(maquinaria.getCategoria());
+                    String categoriaTexto = maquinaria.getCategoria();
+                    // Convertir de constantes a texto legible
+                    if (Maquinaria.CATEGORIA_CANA.equals(categoriaTexto)) {
+                        categoriaTextView.setText("Caña");
+                    } else if (Maquinaria.CATEGORIA_SEMILLAS.equals(categoriaTexto)) {
+                        categoriaTextView.setText("Semillas");
+                    } else if (Maquinaria.CATEGORIA_SERVICIO.equals(categoriaTexto)) {
+                        categoriaTextView.setText("Servicios");
+                    } else {
+                        // Si no coincide, mostrar el texto original pero capitalizado
+                        categoriaTextView.setText(categoriaTexto.substring(0, 1).toUpperCase() + 
+                                categoriaTexto.substring(1).toLowerCase());
+                    }
+                } else if (categoriaTextView != null) {
+                    categoriaTextView.setText("");
                 }
                 
-                // Nombre
+                // Título (title)
                 if (nombreTextView != null) {
                     nombreTextView.setText(maquinaria.getNombre() != null ? maquinaria.getNombre() : "Sin nombre");
                 }
                 
-                // Descripción
+                // Descripción (description)
                 if (descripcionTextView != null) {
                     descripcionTextView.setText(maquinaria.getDescripcion() != null ? maquinaria.getDescripcion() : "Sin descripción");
                 }
                 
-                // Método de pago
+                // Ocultar campos que no se envían al backend
                 if (metodoPagoTextView != null) {
-                    String metodoPago = "Método: ";
-                    if (maquinaria.getMetodoPago() != null) {
-                        switch (maquinaria.getMetodoPago()) {
-                            case Maquinaria.METODO_POR_DIAS:
-                                metodoPago += "Por Días";
-                                break;
-                            case Maquinaria.METODO_POR_HECTAREAS:
-                                metodoPago += "Por Hectáreas";
-                                if (maquinaria.getAreaHectareas() > 0) {
-                                    metodoPago += String.format(Locale.getDefault(), " (%.2f ha)", maquinaria.getAreaHectareas());
-                                }
-                                break;
-                            case Maquinaria.METODO_FIJO:
-                                metodoPago += "Precio Fijo";
-                                break;
-                            default:
-                                metodoPago += "Por Días";
-                        }
-                    } else {
-                        metodoPago += "Por Días";
-                    }
-                    metodoPagoTextView.setText(metodoPago);
+                    metodoPagoTextView.setVisibility(View.GONE);
                 }
                 
-                // Fechas disponibles
                 if (fechasTextView != null) {
-                    if (maquinaria.getFechasDisponibles() != null && !maquinaria.getFechasDisponibles().isEmpty()) {
-                        android.util.Log.d("MainActivity", "Fechas disponibles encontradas: " + maquinaria.getFechasDisponibles().size());
-                        if (maquinaria.getFechasDisponibles().size() >= 2) {
-                            Date fechaInicio = maquinaria.getFechasDisponibles().get(0);
-                            Date fechaFin = maquinaria.getFechasDisponibles().get(maquinaria.getFechasDisponibles().size() - 1);
-                            // Formato más corto para las cards
-                            SimpleDateFormat shortFormat = new SimpleDateFormat("dd/MM", Locale.getDefault());
-                            String fechasStr = "Disponible: " + shortFormat.format(fechaInicio) + " - " + shortFormat.format(fechaFin);
-                            fechasTextView.setText(fechasStr);
-                            android.util.Log.d("MainActivity", "Fechas mostradas: " + fechasStr);
-                        } else {
-                            Date fechaInicio = maquinaria.getFechasDisponibles().get(0);
-                            SimpleDateFormat shortFormat = new SimpleDateFormat("dd/MM", Locale.getDefault());
-                            fechasTextView.setText("Disponible: " + shortFormat.format(fechaInicio));
-                        }
-                    } else {
-                        android.util.Log.d("MainActivity", "No hay fechas disponibles para mostrar");
-                        fechasTextView.setText("Disponible: Consultar");
-                    }
+                    fechasTextView.setVisibility(View.GONE);
                 }
                 
-                // Mostrar placas
                 if (placasTextView != null) {
-                    if (maquinaria.getPlacas() != null && !maquinaria.getPlacas().isEmpty()) {
-                        StringBuilder placasStr = new StringBuilder("🔖 ");
-                        for (int i = 0; i < maquinaria.getPlacas().size() && i < 2; i++) {
-                            com.example.proyectointegrador1.models.Placa placa = maquinaria.getPlacas().get(i);
-                            if (i > 0) placasStr.append(", ");
-                            placasStr.append(placa.getNumero());
-                        }
-                        if (maquinaria.getPlacas().size() > 2) {
-                            placasStr.append(" +").append(maquinaria.getPlacas().size() - 2).append(" más");
-                        }
-                        placasTextView.setText(placasStr.toString());
-                        placasTextView.setVisibility(View.VISIBLE);
-                    } else {
-                        placasTextView.setVisibility(View.GONE);
-                    }
+                    placasTextView.setVisibility(View.GONE);
                 }
                 
-                // Precio según método de pago
+                // Precio (tarifaBase) - mostrar siempre
                 if (precioTextView != null) {
-                    String precioStr;
-                    if (maquinaria.getMetodoPago() != null && maquinaria.getMetodoPago().equals(Maquinaria.METODO_POR_HECTAREAS)) {
-                        precioStr = String.format(Locale.getDefault(), "Bs. %.2f/ha", maquinaria.getPrecioPorDia());
-                    } else if (maquinaria.getMetodoPago() != null && maquinaria.getMetodoPago().equals(Maquinaria.METODO_FIJO)) {
-                        precioStr = String.format(Locale.getDefault(), "Bs. %.2f", maquinaria.getPrecioPorDia());
-                    } else {
-                        precioStr = String.format(Locale.getDefault(), "Bs. %.2f/día", maquinaria.getPrecioPorDia());
-                    }
+                    String precioStr = String.format(Locale.getDefault(), "Bs. %.2f", maquinaria.getPrecioPorDia());
                     precioTextView.setText(precioStr);
                 }
                 
-                // Cargar imagen desde ruta o URI
+                // Cargar imagen desde URL HTTP (retornada por el backend) o ruta local
                 if (imagenImageView != null) {
                     if (maquinaria.getImagenes() != null && !maquinaria.getImagenes().isEmpty()) {
                         String imagenPath = maquinaria.getImagenes().get(0);
                         if (imagenPath != null && !imagenPath.isEmpty()) {
-                            try {
-                                Bitmap bitmap = null;
-                                
-                                // Verificar si es una ruta de archivo interno
-                                File imageFile = new File(imagenPath);
-                                if (imageFile.exists()) {
-                                    // Cargar desde archivo interno
-                                    bitmap = BitmapFactory.decodeFile(imagenPath);
-                                } else {
-                                    // Intentar cargar desde URI de contenido
-                                    try {
-                                        Uri uri = Uri.parse(imagenPath);
-                                        bitmap = MediaStore.Images.Media.getBitmap(
-                                                getContentResolver(), uri);
-                                    } catch (Exception e) {
-                                        android.util.Log.w("MainActivity", "No se pudo cargar imagen desde URI: " + imagenPath);
+                            // Verificar si es una URL HTTP/HTTPS
+                            if (imagenPath.startsWith("http://") || imagenPath.startsWith("https://")) {
+                                // Es una URL del servidor - usar Glide para cargar desde internet
+                                com.bumptech.glide.Glide.with(MainActivity.this)
+                                    .load(imagenPath)
+                                    .placeholder(android.R.drawable.ic_menu_gallery)
+                                    .error(android.R.drawable.ic_menu_gallery)
+                                    .into(imagenImageView);
+                                android.util.Log.d("MainActivity", "Cargando imagen desde URL: " + imagenPath);
+                            } else {
+                                // Es una ruta local o URI - cargar desde archivo/URI
+                                try {
+                                    Bitmap bitmap = null;
+                                    
+                                    // Verificar si es una ruta de archivo interno
+                                    File imageFile = new File(imagenPath);
+                                    if (imageFile.exists()) {
+                                        // Cargar desde archivo interno
+                                        bitmap = BitmapFactory.decodeFile(imagenPath);
+                                    } else {
+                                        // Intentar cargar desde URI de contenido
+                                        try {
+                                            Uri uri = Uri.parse(imagenPath);
+                                            bitmap = MediaStore.Images.Media.getBitmap(
+                                                    getContentResolver(), uri);
+                                        } catch (Exception e) {
+                                            android.util.Log.w("MainActivity", "No se pudo cargar imagen desde URI: " + imagenPath);
+                                        }
                                     }
-                                }
-                                
-                                if (bitmap != null) {
-                                    imagenImageView.setImageBitmap(bitmap);
-                                } else {
+                                    
+                                    if (bitmap != null) {
+                                        imagenImageView.setImageBitmap(bitmap);
+                                    } else {
+                                        imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
+                                    }
+                                } catch (Exception e) {
+                                    android.util.Log.e("MainActivity", "Error cargando imagen local: " + e.getMessage());
                                     imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
                                 }
-                            } catch (Exception e) {
-                                android.util.Log.e("MainActivity", "Error cargando imagen: " + e.getMessage());
-                                imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
                             }
                         } else {
                             imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);

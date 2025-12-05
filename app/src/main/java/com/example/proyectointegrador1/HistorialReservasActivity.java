@@ -17,11 +17,14 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.proyectointegrador1.adapters.ReservaAdapter;
 import com.example.proyectointegrador1.models.Reserva;
 import com.example.proyectointegrador1.models.Usuario;
-import com.example.proyectointegrador1.services.ReservaService;
+import com.example.proyectointegrador1.api.ApiClient;
+import com.example.proyectointegrador1.services.ApiBookingService;
+import com.example.proyectointegrador1.utils.ModelConverter;
 import com.example.proyectointegrador1.utils.SessionManager;
 import com.google.android.material.button.MaterialButton;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -36,7 +39,7 @@ public class HistorialReservasActivity extends AppCompatActivity {
     private MaterialButton limpiarFiltrosButton;
     private TextView fechaFiltroTextView;
 
-    private ReservaService reservaService;
+    private ApiBookingService apiBookingService;
     private SessionManager sessionManager;
     private Usuario usuarioActual;
     private ReservaAdapter adapter;
@@ -53,7 +56,8 @@ public class HistorialReservasActivity extends AppCompatActivity {
         setContentView(R.layout.activity_historial_reservas);
 
         // Inicializar servicios
-        reservaService = new ReservaService(this);
+        ApiClient.init(this); // Inicializar API Client
+        apiBookingService = new ApiBookingService(this);
         sessionManager = new SessionManager(this);
         usuarioActual = sessionManager.getCurrentUser();
         calendar = Calendar.getInstance();
@@ -214,47 +218,76 @@ public class HistorialReservasActivity extends AppCompatActivity {
 
         if (sessionManager.isPrestador()) {
             // Cargar reservas del prestador
-            reservaService.getReservasByPrestadorWithFilters(
-                usuarioActual.getId(),
-                estadoFiltro,
-                fechaDesde,
-                fechaHasta,
-                new ReservaService.ReservasCallback() {
-                    @Override
-                    public void onSuccess(List<Reserva> reservas) {
-                        mostrarReservas(reservas);
-                    }
-
-                    @Override
-                    public void onError(String error) {
-                        Toast.makeText(HistorialReservasActivity.this, error, Toast.LENGTH_SHORT).show();
-                        sinReservasTextView.setText("Error al cargar reservas");
-                        sinReservasTextView.setVisibility(View.VISIBLE);
-                    }
+            // Cargar reservas del provider usando la API
+            apiBookingService.getProviderBookings(new ApiBookingService.BookingsCallback() {
+                @Override
+                public void onSuccess(List<com.example.proyectointegrador1.api.models.dto.BookingDetailDto> bookings) {
+                    // Convertir DTOs a modelos antiguos y filtrar localmente
+                    List<Reserva> reservas = ModelConverter.toReservaList(bookings);
+                    reservas = filtrarReservas(reservas, estadoFiltro, fechaDesde, fechaHasta);
+                    mostrarReservas(reservas);
                 }
-            );
+
+                @Override
+                public void onError(String error) {
+                    Toast.makeText(HistorialReservasActivity.this, error, Toast.LENGTH_SHORT).show();
+                    sinReservasTextView.setText("Error al cargar reservas");
+                    sinReservasTextView.setVisibility(View.VISIBLE);
+                }
+            });
         } else {
-            // Cargar reservas del cliente
-            reservaService.getReservasByClienteWithFilters(
-                usuarioActual.getId(),
-                estadoFiltro,
-                fechaDesde,
-                fechaHasta,
-                new ReservaService.ReservasCallback() {
-                    @Override
-                    public void onSuccess(List<Reserva> reservas) {
-                        mostrarReservas(reservas);
-                    }
-
-                    @Override
-                    public void onError(String error) {
-                        Toast.makeText(HistorialReservasActivity.this, error, Toast.LENGTH_SHORT).show();
-                        sinReservasTextView.setText("Error al cargar reservas");
-                        sinReservasTextView.setVisibility(View.VISIBLE);
-                    }
+            // Cargar reservas del renter usando la API
+            apiBookingService.getRenterBookings(new ApiBookingService.BookingsCallback() {
+                @Override
+                public void onSuccess(List<com.example.proyectointegrador1.api.models.dto.BookingDetailDto> bookings) {
+                    // Convertir DTOs a modelos antiguos y filtrar localmente
+                    List<Reserva> reservas = ModelConverter.toReservaList(bookings);
+                    reservas = filtrarReservas(reservas, estadoFiltro, fechaDesde, fechaHasta);
+                    mostrarReservas(reservas);
                 }
-            );
+
+                @Override
+                public void onError(String error) {
+                    Toast.makeText(HistorialReservasActivity.this, error, Toast.LENGTH_SHORT).show();
+                    sinReservasTextView.setText("Error al cargar reservas");
+                    sinReservasTextView.setVisibility(View.VISIBLE);
+                }
+            });
         }
+    }
+
+    private List<Reserva> filtrarReservas(List<Reserva> reservas, String estadoFiltro, Date fechaDesde, Date fechaHasta) {
+        if (reservas == null) {
+            return new ArrayList<>();
+        }
+        
+        List<Reserva> reservasFiltradas = new ArrayList<>();
+        
+        for (Reserva reserva : reservas) {
+            // Filtrar por estado
+            if (!"TODAS".equals(estadoFiltro)) {
+                if (reserva.getEstado() == null || !reserva.getEstado().equals(estadoFiltro)) {
+                    continue;
+                }
+            }
+            
+            // Filtrar por fecha
+            if (fechaDesde != null && reserva.getFechaInicio() != null) {
+                if (reserva.getFechaInicio().before(fechaDesde)) {
+                    continue;
+                }
+            }
+            
+            if (fechaHasta != null && reserva.getFechaInicio() != null) {
+                if (reserva.getFechaInicio().after(fechaHasta)) {
+                    continue;
+                }
+            }
+            
+            reservasFiltradas.add(reserva);
+        }
+        
+        return reservasFiltradas;
     }
 
     private void mostrarReservas(List<Reserva> reservas) {

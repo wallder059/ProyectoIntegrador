@@ -19,15 +19,19 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.example.proyectointegrador1.adapters.PlacaAdapter;
+import com.example.proyectointegrador1.api.ApiClient;
+import com.example.proyectointegrador1.api.models.dto.CreateMachineDto;
+import com.example.proyectointegrador1.api.models.dto.CategoryDataDto;
+import com.example.proyectointegrador1.api.models.dto.LocationDto;
 import com.example.proyectointegrador1.models.Maquinaria;
-import com.example.proyectointegrador1.models.Placa;
 import com.example.proyectointegrador1.models.Usuario;
-import com.example.proyectointegrador1.services.MaquinariaService;
-import com.example.proyectointegrador1.utils.PlacaTextRecognizer;
+import com.example.proyectointegrador1.models.enums.MachineCategory;
+import com.example.proyectointegrador1.services.ApiMachineService;
+import com.example.proyectointegrador1.utils.ModelConverter;
 import com.example.proyectointegrador1.utils.SessionManager;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
+import com.bumptech.glide.Glide;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -46,7 +50,6 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
     private TextInputEditText descripcionEditText;
     private TextInputEditText precioEditText;
     private TextInputEditText ubicacionEditText;
-    private TextInputEditText tipoEditText;
     private TextInputEditText fechaInicioEditText;
     private TextInputEditText fechaFinEditText;
     private Spinner categoriaSpinner;
@@ -57,13 +60,8 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
     private MaterialButton actualizarButton;
     private ImageView imagenImageView;
     private MaterialButton seleccionarImagenButton;
-    private RecyclerView placasRecyclerView;
-    private MaterialButton agregarPlacaButton;
-    private PlacaAdapter placaAdapter;
-    private List<Placa> placasList;
-    private PlacaTextRecognizer textRecognizer;
 
-    private MaquinariaService maquinariaService;
+    private ApiMachineService apiMachineService;
     private SessionManager sessionManager;
     private Usuario usuarioActual;
     private Maquinaria maquinaria;
@@ -71,7 +69,6 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
     private static final int PICK_IMAGE_REQUEST = 1;
     private static final int SELECT_LOCATION_REQUEST = 2;
     private static final int SELECT_AREA_REQUEST = 3;
-    private static final int PICK_PLACA_IMAGE_REQUEST = 4;
     private double latitud = 0;
     private double longitud = 0;
     private double areaHectareas = 0;
@@ -96,13 +93,12 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
         }
 
         // Inicializar servicios
+        ApiClient.init(this); // Inicializar API Client
         sessionManager = new SessionManager(this);
-        maquinariaService = new MaquinariaService(this);
+        apiMachineService = new ApiMachineService(this);
         usuarioActual = sessionManager.getCurrentUser();
         calendar = Calendar.getInstance();
         dateFormat = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
-        textRecognizer = new PlacaTextRecognizer();
-        placasList = new ArrayList<>();
 
         // Verificar que sea prestador
         if (usuarioActual == null || !sessionManager.isPrestador()) {
@@ -134,9 +130,6 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
 
         // Configurar botón
         setupButton();
-        
-        // Configurar placas
-        setupPlacas();
 
         // Cargar datos de la maquinaria
         cargarMaquinaria(maquinariaId);
@@ -147,7 +140,6 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
         descripcionEditText = findViewById(R.id.descripcionEditText);
         precioEditText = findViewById(R.id.precioEditText);
         ubicacionEditText = findViewById(R.id.ubicacionEditText);
-        tipoEditText = findViewById(R.id.tipoEditText);
         fechaInicioEditText = findViewById(R.id.fechaInicioEditText);
         fechaFinEditText = findViewById(R.id.fechaFinEditText);
         categoriaSpinner = findViewById(R.id.categoriaSpinner);
@@ -158,26 +150,80 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
         actualizarButton = findViewById(R.id.publicarButton);
         imagenImageView = findViewById(R.id.imagenImageView);
         seleccionarImagenButton = findViewById(R.id.seleccionarImagenButton);
-        placasRecyclerView = findViewById(R.id.placasRecyclerView);
-        agregarPlacaButton = findViewById(R.id.agregarPlacaButton);
     }
 
     private void cargarMaquinaria(String id) {
-        maquinariaService.getMaquinariaById(id, new MaquinariaService.SingleMaquinariaCallback() {
+        apiMachineService.getMachineById(id, new ApiMachineService.MachineCallback() {
             @Override
-            public void onSuccess(Maquinaria maq) {
-                maquinaria = maq;
+            public void onSuccess(com.example.proyectointegrador1.api.models.dto.MachineDetailDto machineDto) {
+                // Convertir DTO a modelo antiguo
+                maquinaria = ModelConverter.toMaquinaria(machineDto);
                 
                 // Verificar que el prestador sea el dueño
-                if (usuarioActual == null || !maquinaria.getPrestadorId().equals(usuarioActual.getId())) {
+                if (usuarioActual == null || maquinaria == null || 
+                    !maquinaria.getPrestadorId().equals(usuarioActual.getId())) {
                     Toast.makeText(EditarMaquinariaActivity.this, 
                         "No tienes permiso para editar esta maquinaria", Toast.LENGTH_LONG).show();
                     finish();
                     return;
                 }
                 
-                // Cargar datos en los campos
-                cargarDatosEnFormulario();
+                // Cargar coordenadas desde LocationDto
+                if (machineDto.getLocation() != null) {
+                    latitud = machineDto.getLocation().getLatitude();
+                    longitud = machineDto.getLocation().getLongitude();
+                    android.util.Log.d("EditarMaquinaria", "Coordenadas cargadas - Lat: " + latitud + ", Lng: " + longitud);
+                } else {
+                    android.util.Log.w("EditarMaquinaria", "No hay ubicación en el DTO");
+                }
+                
+                // Cargar calendario para obtener fechas disponibles
+                apiMachineService.getMachineCalendar(id, new ApiMachineService.CalendarCallback() {
+                    @Override
+                    public void onSuccess(List<com.example.proyectointegrador1.models.CalendarEntry> calendar) {
+                        // Buscar la entrada de calendario con status "blocked" que representa el rango de fechas disponibles
+                        if (calendar != null && !calendar.isEmpty()) {
+                            Date fechaInicioDisponible = null;
+                            Date fechaFinDisponible = null;
+                            
+                            for (com.example.proyectointegrador1.models.CalendarEntry entry : calendar) {
+                                if (entry != null && "blocked".equals(entry.getStatus()) && entry.getBookingId() == null) {
+                                    // Si es una entrada bloqueada sin bookingId, es el rango de disponibilidad del proveedor
+                                    if (fechaInicioDisponible == null || 
+                                        (entry.getStart() != null && entry.getStart().before(fechaInicioDisponible))) {
+                                        fechaInicioDisponible = entry.getStart();
+                                    }
+                                    if (fechaFinDisponible == null || 
+                                        (entry.getEnd() != null && entry.getEnd().after(fechaFinDisponible))) {
+                                        fechaFinDisponible = entry.getEnd();
+                                    }
+                                }
+                            }
+                            
+                            // Guardar las fechas disponibles
+                            if (fechaInicioDisponible != null && fechaFinDisponible != null) {
+                                fechaInicio = fechaInicioDisponible;
+                                fechaFin = fechaFinDisponible;
+                                android.util.Log.d("EditarMaquinaria", "Fechas cargadas desde calendario - Inicio: " + 
+                                    dateFormat.format(fechaInicio) + ", Fin: " + dateFormat.format(fechaFin));
+                            } else {
+                                android.util.Log.w("EditarMaquinaria", "No se encontraron fechas bloqueadas en el calendario");
+                            }
+                        } else {
+                            android.util.Log.w("EditarMaquinaria", "El calendario está vacío o es null");
+                        }
+                        
+                        // Cargar datos en los campos después de obtener el calendario
+                        cargarDatosEnFormulario();
+                    }
+
+                    @Override
+                    public void onError(String error) {
+                        android.util.Log.e("EditarMaquinaria", "Error cargando calendario: " + error);
+                        // Continuar cargando el formulario aunque falle el calendario
+                        cargarDatosEnFormulario();
+                    }
+                });
             }
 
             @Override
@@ -195,8 +241,17 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
         nombreEditText.setText(maquinaria.getNombre());
         descripcionEditText.setText(maquinaria.getDescripcion());
         precioEditText.setText(String.valueOf(maquinaria.getPrecioPorDia()));
-        ubicacionEditText.setText(maquinaria.getUbicacion());
-        tipoEditText.setText(maquinaria.getTipo());
+        
+        // Cargar ubicación - mostrar texto descriptivo si hay coordenadas
+        if (latitud != 0 && longitud != 0) {
+            ubicacionEditText.setText(String.format(Locale.getDefault(), 
+                "Lat: %.6f, Lng: %.6f", latitud, longitud));
+            android.util.Log.d("EditarMaquinaria", "Ubicación cargada en campo de texto");
+        } else if (maquinaria.getUbicacion() != null && !maquinaria.getUbicacion().isEmpty()) {
+            ubicacionEditText.setText(maquinaria.getUbicacion());
+        } else {
+            ubicacionEditText.setText("Seleccione una ubicación");
+        }
 
         // Cargar categoría en spinner
         if (maquinaria.getCategoria() != null) {
@@ -230,12 +285,23 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
             metodoPagoSpinner.setSelection(position);
         }
 
-        // Cargar fechas disponibles
-        if (maquinaria.getFechasDisponibles() != null && maquinaria.getFechasDisponibles().size() >= 2) {
+        // Cargar fechas disponibles - usar las fechas cargadas desde el calendario
+        if (fechaInicio != null && fechaFin != null) {
+            fechaInicioEditText.setText(dateFormat.format(fechaInicio));
+            fechaFinEditText.setText(dateFormat.format(fechaFin));
+            android.util.Log.d("EditarMaquinaria", "Fechas cargadas en campos: " + 
+                dateFormat.format(fechaInicio) + " - " + dateFormat.format(fechaFin));
+        } else if (maquinaria.getFechasDisponibles() != null && maquinaria.getFechasDisponibles().size() >= 2) {
+            // Fallback a fechas disponibles del modelo antiguo
             fechaInicio = maquinaria.getFechasDisponibles().get(0);
             fechaFin = maquinaria.getFechasDisponibles().get(maquinaria.getFechasDisponibles().size() - 1);
             fechaInicioEditText.setText(dateFormat.format(fechaInicio));
             fechaFinEditText.setText(dateFormat.format(fechaFin));
+            android.util.Log.d("EditarMaquinaria", "Fechas cargadas desde fechasDisponibles (fallback)");
+        } else {
+            android.util.Log.w("EditarMaquinaria", "No hay fechas disponibles para mostrar");
+            fechaInicioEditText.setText("Seleccione fecha de inicio");
+            fechaFinEditText.setText("Seleccione fecha de fin");
         }
 
         // Cargar imagen
@@ -243,37 +309,51 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
             imagenPathActual = maquinaria.getImagenes().get(0);
             cargarImagen(imagenPathActual);
         }
-        
-        // Cargar placas
-        if (maquinaria.getPlacas() != null && !maquinaria.getPlacas().isEmpty()) {
-            placasList.clear();
-            placasList.addAll(maquinaria.getPlacas());
-            if (placaAdapter != null) {
-                placaAdapter.notifyDataSetChanged();
-            }
-        }
     }
 
     private void cargarImagen(String imagenPath) {
+        if (imagenPath == null || imagenPath.isEmpty()) {
+            android.util.Log.w("EditarMaquinaria", "Ruta de imagen vacía");
+            return;
+        }
+        
         try {
-            Bitmap bitmap = null;
-            File imageFile = new File(imagenPath);
-            if (imageFile.exists()) {
-                bitmap = BitmapFactory.decodeFile(imagenPath);
+            // Verificar si es una URL HTTP/HTTPS
+            if (imagenPath.startsWith("http://") || imagenPath.startsWith("https://")) {
+                // Es una URL del servidor - usar Glide para cargar desde internet
+                android.util.Log.d("EditarMaquinaria", "Cargando imagen desde URL: " + imagenPath);
+                Glide.with(EditarMaquinariaActivity.this)
+                    .load(imagenPath)
+                    .placeholder(android.R.drawable.ic_menu_gallery)
+                    .error(android.R.drawable.ic_menu_gallery)
+                    .centerCrop()
+                    .into(imagenImageView);
+                seleccionarImagenButton.setVisibility(View.GONE);
             } else {
-                try {
-                    Uri uri = Uri.parse(imagenPath);
-                    bitmap = MediaStore.Images.Media.getBitmap(getContentResolver(), uri);
-                } catch (Exception e) {
-                    android.util.Log.w("EditarMaquinaria", "No se pudo cargar imagen desde URI: " + imagenPath);
+                // Es una ruta local o URI - cargar desde archivo/URI
+                Bitmap bitmap = null;
+                File imageFile = new File(imagenPath);
+                if (imageFile.exists()) {
+                    android.util.Log.d("EditarMaquinaria", "Cargando imagen desde archivo: " + imagenPath);
+                    bitmap = BitmapFactory.decodeFile(imagenPath);
+                } else {
+                    try {
+                        Uri uri = Uri.parse(imagenPath);
+                        bitmap = MediaStore.Images.Media.getBitmap(getContentResolver(), uri);
+                        android.util.Log.d("EditarMaquinaria", "Cargando imagen desde URI: " + imagenPath);
+                    } catch (Exception e) {
+                        android.util.Log.w("EditarMaquinaria", "No se pudo cargar imagen desde URI: " + imagenPath);
+                    }
+                }
+                if (bitmap != null) {
+                    imagenImageView.setImageBitmap(bitmap);
+                    seleccionarImagenButton.setVisibility(View.GONE);
+                } else {
+                    android.util.Log.w("EditarMaquinaria", "No se pudo cargar la imagen, mostrando placeholder");
                 }
             }
-            if (bitmap != null) {
-                imagenImageView.setImageBitmap(bitmap);
-                seleccionarImagenButton.setVisibility(View.GONE);
-            }
         } catch (Exception e) {
-            android.util.Log.e("EditarMaquinaria", "Error cargando imagen: " + e.getMessage());
+            android.util.Log.e("EditarMaquinaria", "Error cargando imagen: " + e.getMessage(), e);
         }
     }
 
@@ -414,10 +494,6 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
                 Toast.makeText(this, "Área seleccionada: " + String.format(Locale.getDefault(), 
                     "%.4f hectáreas", areaHectareas), Toast.LENGTH_SHORT).show();
             }
-        } else if (requestCode == PICK_PLACA_IMAGE_REQUEST && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            // Imagen de placa seleccionada para reconocimiento
-            Uri placaImageUri = data.getData();
-            reconocerPlacaDesdeImagen(placaImageUri);
         }
     }
 
@@ -524,11 +600,32 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
         String descripcion = descripcionEditText.getText().toString().trim();
         String precioStr = precioEditText.getText().toString().trim();
         String ubicacion = ubicacionEditText.getText().toString().trim();
-        String tipo = tipoEditText.getText().toString().trim();
         String categoria = categoriaSpinner.getSelectedItem().toString();
 
-        if (nombre.isEmpty() || descripcion.isEmpty() || precioStr.isEmpty() || ubicacion.isEmpty() || tipo.isEmpty()) {
+        if (nombre.isEmpty() || descripcion.isEmpty() || precioStr.isEmpty() || ubicacion.isEmpty()) {
             Toast.makeText(this, "Por favor complete todos los campos", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        // Validar longitud del título (backend requiere mínimo 5, máximo 100 caracteres)
+        if (nombre.length() < 5) {
+            Toast.makeText(this, "El nombre debe tener al menos 5 caracteres", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        if (nombre.length() > 100) {
+            Toast.makeText(this, "El nombre no puede tener más de 100 caracteres", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        // Validar longitud de la descripción (backend requiere mínimo 10, máximo 500 caracteres)
+        if (descripcion.length() < 10) {
+            Toast.makeText(this, "La descripción debe tener al menos 10 caracteres", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        if (descripcion.length() > 500) {
+            Toast.makeText(this, "La descripción no puede tener más de 500 caracteres", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -577,15 +674,7 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
             return;
         }
 
-        // Actualizar objeto Maquinaria
-        maquinaria.setNombre(nombre);
-        maquinaria.setTipo(tipo);
-        maquinaria.setCategoria(categoria);
-        maquinaria.setDescripcion(descripcion);
-        maquinaria.setPrecioPorDia(precio);
-        maquinaria.setUbicacion(ubicacion);
-        maquinaria.setMetodoPago(metodoPago);
-        maquinaria.setAreaHectareas(areaHectareas);
+        // Nota: Ya no actualizamos el objeto Maquinaria local directamente, usamos CreateMachineDto
 
         // Actualizar imagen si se seleccionó una nueva
         if (imagenUri != null) {
@@ -613,27 +702,66 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
             maquinaria.setImagenes(imagenes);
         }
 
-        // Actualizar fechas disponibles
-        List<Date> fechasDisponibles = new ArrayList<Date>();
-        fechasDisponibles.add(fechaInicio);
-        fechasDisponibles.add(fechaFin);
-        maquinaria.setFechasDisponibles(fechasDisponibles);
-        
-        // Actualizar placas
-        if (placasList != null && !placasList.isEmpty()) {
-            maquinaria.setPlacas(placasList);
-        } else {
-            maquinaria.setPlacas(new ArrayList<Placa>());
-        }
+        // Nota: Las fechas se bloquean después usando blockDates()
 
         // Deshabilitar botón mientras se actualiza
         actualizarButton.setEnabled(false);
         actualizarButton.setText("Actualizando...");
 
-        // Actualizar maquinaria
-        maquinariaService.actualizarMaquinaria(maquinaria, new MaquinariaService.SingleMaquinariaCallback() {
+        // Convertir categoría string a enum
+        MachineCategory categoryEnum;
+        try {
+            categoryEnum = MachineCategory.valueOf(categoria);
+        } catch (IllegalArgumentException e) {
+            // Mapear categorías en español a enum
+            if ("SEMILLAS".equalsIgnoreCase(categoria)) {
+                categoryEnum = MachineCategory.Semillas;
+            } else if ("CAÑA".equalsIgnoreCase(categoria)) {
+                categoryEnum = MachineCategory.Caña;
+            } else if ("SERVICIO".equalsIgnoreCase(categoria) || "SERVICIOS".equalsIgnoreCase(categoria)) {
+                categoryEnum = MachineCategory.Servicios;
+            } else {
+                categoryEnum = MachineCategory.Servicios; // Por defecto
+            }
+        }
+
+        // Crear CategoryDataDto
+        CategoryDataDto categoryData = new CategoryDataDto();
+        categoryData.setTarifaBase(java.math.BigDecimal.valueOf(precio));
+        categoryData.setWithOperator(false); // Por defecto sin operador
+        
+        // Configurar según método de pago
+        if (Maquinaria.METODO_POR_HECTAREAS.equals(metodoPago) && areaHectareas > 0) {
+            categoryData.setHectareas(areaHectareas);
+        }
+
+        // Crear LocationDto
+        LocationDto location = new LocationDto();
+        location.setLatitude(latitud);
+        location.setLongitude(longitud);
+
+        // Crear CreateMachineDto
+        CreateMachineDto createMachineDto = new CreateMachineDto();
+        createMachineDto.setTitle(nombre);
+        createMachineDto.setDescription(descripcion);
+        createMachineDto.setCategory(categoryEnum);
+        createMachineDto.setCategoryData(categoryData);
+        createMachineDto.setLocation(location);
+
+        // Actualizar maquinaria usando la API
+        apiMachineService.updateProviderMachine(maquinaria.getId(), createMachineDto, new ApiMachineService.VoidCallback() {
             @Override
-            public void onSuccess(Maquinaria maquinaria) {
+            public void onSuccess() {
+                // Si hay nueva imagen, subirla después
+                if (imagenUri != null && maquinaria.getId() != null) {
+                    subirFotoMaquinaria(maquinaria.getId(), imagenUri);
+                }
+                
+                // Bloquear fechas disponibles si se actualizaron
+                if (fechaInicio != null && fechaFin != null && maquinaria.getId() != null) {
+                    bloquearFechasMaquinaria(maquinaria.getId());
+                }
+                
                 Toast.makeText(EditarMaquinariaActivity.this, 
                     "Maquinaria actualizada exitosamente", Toast.LENGTH_SHORT).show();
                 
@@ -651,127 +779,93 @@ public class EditarMaquinariaActivity extends AppCompatActivity {
             }
         });
     }
-
-    private void setupPlacas() {
-        // Configurar RecyclerView
-        placaAdapter = new PlacaAdapter(placasList, position -> {
-            placasList.remove(position);
-            placaAdapter.notifyItemRemoved(position);
-            placaAdapter.notifyItemRangeChanged(position, placasList.size());
-        });
-        
-        placasRecyclerView.setLayoutManager(new LinearLayoutManager(this));
-        placasRecyclerView.setAdapter(placaAdapter);
-
-        // Configurar botón de agregar placa
-        agregarPlacaButton.setOnClickListener(v -> mostrarDialogoAgregarPlaca());
-    }
-
-    private void mostrarDialogoAgregarPlaca() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        View dialogView = getLayoutInflater().inflate(R.layout.dialog_agregar_placa, null);
-        builder.setView(dialogView);
-
-        TextInputEditText numeroEditText = dialogView.findViewById(R.id.numeroPlacaEditText);
-        TextInputEditText descripcionEditText = dialogView.findViewById(R.id.descripcionPlacaEditText);
-        MaterialButton reconocerButton = dialogView.findViewById(R.id.reconocerPlacaButton);
-
-        AlertDialog dialog = builder.create();
-        dialog.setTitle("Agregar Placa");
-
-        // Botón para reconocer placa desde imagen
-        reconocerButton.setOnClickListener(v -> {
-            dialog.dismiss();
-            Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
-            intent.setType("image/*");
-            startActivityForResult(Intent.createChooser(intent, "Selecciona una imagen de la placa"), PICK_PLACA_IMAGE_REQUEST);
-        });
-
-        dialog.setButton(AlertDialog.BUTTON_POSITIVE, "Agregar", (dialog1, which) -> {
-            String numero = numeroEditText.getText().toString().trim();
-            String descripcion = descripcionEditText.getText().toString().trim();
-            
-            if (numero.isEmpty()) {
-                Toast.makeText(this, "Por favor ingrese el número de placa", Toast.LENGTH_SHORT).show();
-            } else {
-                Placa placa = new Placa(numero, descripcion);
-                placasList.add(placa);
-                placaAdapter.notifyItemInserted(placasList.size() - 1);
-                Toast.makeText(this, "Placa agregada exitosamente", Toast.LENGTH_SHORT).show();
+    
+    private void subirFotoMaquinaria(String machineId, Uri imagenUri) {
+        try {
+            // Leer la imagen desde la URI del celular
+            InputStream inputStream = getContentResolver().openInputStream(imagenUri);
+            if (inputStream == null) {
+                android.util.Log.e("EditarMaquinaria", "Error: No se pudo abrir el InputStream de la imagen");
+                return;
             }
-        });
+            
+            // Leer todos los bytes de la imagen correctamente
+            java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+            byte[] temp = new byte[4096];
+            int bytesRead;
+            
+            while ((bytesRead = inputStream.read(temp)) != -1) {
+                buffer.write(temp, 0, bytesRead);
+            }
+            inputStream.close();
+            
+            byte[] bytes = buffer.toByteArray();
+            
+            if (bytes.length <= 0) {
+                android.util.Log.e("EditarMaquinaria", "Error: La imagen está vacía");
+                return;
+            }
 
-        dialog.setButton(AlertDialog.BUTTON_NEGATIVE, "Cancelar", (dialog1, which) -> {
-            // El diálogo se cierra automáticamente
-        });
+            // Crear RequestBody con el tipo MIME correcto
+            okhttp3.RequestBody requestBody = okhttp3.RequestBody.create(
+                okhttp3.MediaType.parse("image/*"), 
+                bytes
+            );
+            
+            // Crear MultipartBody.Part con el nombre correcto para el endpoint POST /api/provider/machines/{id}/photos
+            // El backend espera un parámetro llamado "photos" con el archivo
+            okhttp3.MultipartBody.Part photoPart = okhttp3.MultipartBody.Part.createFormData(
+                "photos", // Nombre del parámetro que espera el backend
+                "photo.jpg", 
+                requestBody
+            );
 
-        dialog.show();
+            List<okhttp3.MultipartBody.Part> photos = new ArrayList<>();
+            photos.add(photoPart);
+
+            android.util.Log.d("EditarMaquinaria", "=== Subiendo foto usando POST /api/provider/machines/{id}/photos ===");
+            android.util.Log.d("EditarMaquinaria", "Machine ID: " + machineId);
+            android.util.Log.d("EditarMaquinaria", "Tamaño de la imagen: " + bytes.length + " bytes");
+            android.util.Log.d("EditarMaquinaria", "Enviando al servidor...");
+
+            apiMachineService.uploadMachinePhotos(machineId, photos, new ApiMachineService.ListStringCallback() {
+                @Override
+                public void onSuccess(List<String> urls) {
+                    android.util.Log.d("EditarMaquinaria", "✓ Foto subida exitosamente!");
+                }
+
+                @Override
+                public void onError(String error) {
+                    android.util.Log.e("EditarMaquinaria", "✗ Error subiendo foto: " + error);
+                }
+            });
+        } catch (Exception e) {
+            android.util.Log.e("EditarMaquinaria", "Error preparando foto: " + e.getMessage(), e);
+        }
     }
+    
+    private void bloquearFechasMaquinaria(String machineId) {
+        if (fechaInicio == null || fechaFin == null) return;
 
-    private void reconocerPlacaDesdeImagen(Uri imageUri) {
-        // Mostrar diálogo de carga
-        AlertDialog loadingDialog = new AlertDialog.Builder(this)
-                .setMessage("Reconociendo texto en la imagen...")
-                .setCancelable(false)
-                .create();
-        loadingDialog.show();
+        com.example.proyectointegrador1.api.models.dto.BlockDatesDto blockDatesDto = 
+            new com.example.proyectointegrador1.api.models.dto.BlockDatesDto(fechaInicio, fechaFin);
 
-        textRecognizer.recognizeTextFromUri(this, imageUri, new PlacaTextRecognizer.TextRecognitionCallback() {
+        apiMachineService.blockDates(machineId, blockDatesDto, new ApiMachineService.CalendarEntryCallback() {
             @Override
-            public void onSuccess(String recognizedText) {
-                loadingDialog.dismiss();
-                mostrarDialogoPlacaConTexto(recognizedText);
+            public void onSuccess(com.example.proyectointegrador1.models.CalendarEntry entry) {
+                android.util.Log.d("EditarMaquinaria", "Fechas bloqueadas exitosamente");
             }
 
             @Override
             public void onError(String error) {
-                loadingDialog.dismiss();
-                Toast.makeText(EditarMaquinariaActivity.this, 
-                    "Error: " + error, Toast.LENGTH_LONG).show();
+                android.util.Log.e("EditarMaquinaria", "Error bloqueando fechas: " + error);
             }
         });
-    }
-
-    private void mostrarDialogoPlacaConTexto(String textoReconocido) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        View dialogView = getLayoutInflater().inflate(R.layout.dialog_agregar_placa, null);
-        builder.setView(dialogView);
-
-        TextInputEditText numeroEditText = dialogView.findViewById(R.id.numeroPlacaEditText);
-        TextInputEditText descripcionEditText = dialogView.findViewById(R.id.descripcionPlacaEditText);
-        MaterialButton reconocerButton = dialogView.findViewById(R.id.reconocerPlacaButton);
-
-        // Pre-llenar con el texto reconocido
-        numeroEditText.setText(textoReconocido.trim());
-        
-        // Ocultar botón de reconocer ya que ya lo hicimos
-        reconocerButton.setVisibility(View.GONE);
-
-        builder.setPositiveButton("Agregar", (dialog, which) -> {
-            String numero = numeroEditText.getText().toString().trim();
-            String descripcion = descripcionEditText.getText().toString().trim();
-            
-            if (numero.isEmpty()) {
-                Toast.makeText(this, "Por favor ingrese el número de placa", Toast.LENGTH_SHORT).show();
-            } else {
-                Placa placa = new Placa(numero, descripcion);
-                placasList.add(placa);
-                placaAdapter.notifyItemInserted(placasList.size() - 1);
-                Toast.makeText(this, "Placa agregada exitosamente", Toast.LENGTH_SHORT).show();
-            }
-        });
-
-        builder.setNegativeButton("Cancelar", null);
-        builder.setTitle("Confirmar Placa Reconocida");
-        builder.show();
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (textRecognizer != null) {
-            textRecognizer.close();
-        }
     }
 }
 

@@ -26,20 +26,25 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.proyectointegrador1.adapters.PlacaAdapter;
+import com.example.proyectointegrador1.api.ApiClient;
+import com.example.proyectointegrador1.api.models.dto.MachineDetailDto;
 import com.example.proyectointegrador1.models.ItemCarrito;
 import com.example.proyectointegrador1.models.Maquinaria;
 import com.example.proyectointegrador1.models.Placa;
 import com.example.proyectointegrador1.models.Reserva;
-import com.example.proyectointegrador1.services.MaquinariaService;
-import com.example.proyectointegrador1.services.ReservaService;
+import com.example.proyectointegrador1.services.ApiMachineService;
 import com.example.proyectointegrador1.utils.CarritoManager;
+import com.example.proyectointegrador1.utils.ModelConverter;
 import com.example.proyectointegrador1.utils.SessionManager;
+import com.example.proyectointegrador1.utils.DateUtils;
 import android.os.Handler;
 import java.util.List;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 public class DetalleMaquinariaActivity extends AppCompatActivity {
@@ -69,7 +74,7 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
     private SimpleDateFormat dateFormat;
     private CarritoManager carritoManager;
     private SessionManager sessionManager;
-    private ReservaService reservaService;
+    private ApiMachineService apiMachineService;
     private Handler handler;
 
     @Override
@@ -86,7 +91,8 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
         // Inicializar
         carritoManager = new CarritoManager(this);
         sessionManager = new SessionManager(this);
-        reservaService = new ReservaService(this);
+        ApiClient.init(this); // Inicializar API Client
+        apiMachineService = new ApiMachineService(this);
         handler = new Handler();
         calendar = Calendar.getInstance();
         dateFormat = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
@@ -153,17 +159,61 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
     }
 
     private void cargarMaquinaria(String id) {
-        MaquinariaService service = new MaquinariaService(this);
-        service.getMaquinariaById(id, new MaquinariaService.SingleMaquinariaCallback() {
+        apiMachineService.getMachineById(id, new ApiMachineService.MachineCallback() {
             @Override
-            public void onSuccess(Maquinaria maq) {
-                maquinaria = maq;
-                mostrarDatos();
+            public void onSuccess(MachineDetailDto machineDto) {
+                // Convertir DTO a modelo antiguo para mantener compatibilidad
+                maquinaria = ModelConverter.toMaquinaria(machineDto);
+                
+                // Cargar calendario para obtener fechas disponibles (inicio y fin que el proveedor estableció)
+                apiMachineService.getMachineCalendar(id, new ApiMachineService.CalendarCallback() {
+                    @Override
+                    public void onSuccess(List<com.example.proyectointegrador1.models.CalendarEntry> calendar) {
+                        // Buscar la entrada de calendario con status "blocked" que representa el rango de fechas disponibles
+                        // (estas son las fechas que el proveedor estableció al publicar)
+                        if (calendar != null && !calendar.isEmpty()) {
+                            Date fechaInicioDisponible = null;
+                            Date fechaFinDisponible = null;
+                            
+                            for (com.example.proyectointegrador1.models.CalendarEntry entry : calendar) {
+                                if (entry != null && "blocked".equals(entry.getStatus()) && entry.getBookingId() == null) {
+                                    // Si es una entrada bloqueada sin bookingId, es el rango de disponibilidad del proveedor
+                                    // Tomar la primera entrada encontrada como referencia del rango completo
+                                    if (fechaInicioDisponible == null || 
+                                        (entry.getStart() != null && entry.getStart().before(fechaInicioDisponible))) {
+                                        fechaInicioDisponible = entry.getStart();
+                                    }
+                                    if (fechaFinDisponible == null || 
+                                        (entry.getEnd() != null && entry.getEnd().after(fechaFinDisponible))) {
+                                        fechaFinDisponible = entry.getEnd();
+                                    }
+                                }
+                            }
+                            
+                            // Guardar las fechas disponibles en la maquinaria
+                            if (fechaInicioDisponible != null && fechaFinDisponible != null && maquinaria != null) {
+                                List<Date> fechasDisponibles = new ArrayList<>();
+                                fechasDisponibles.add(fechaInicioDisponible);
+                                fechasDisponibles.add(fechaFinDisponible);
+                                maquinaria.setFechasDisponibles(fechasDisponibles);
+                                android.util.Log.d("DetalleMaquinaria", "Fechas disponibles establecidas: " + 
+                                    dateFormat.format(fechaInicioDisponible) + " - " + dateFormat.format(fechaFinDisponible));
+                            }
+                        }
+                        mostrarDatos();
+                    }
+
+                    @Override
+                    public void onError(String error) {
+                        android.util.Log.w("DetalleMaquinaria", "Error cargando calendario: " + error);
+                        mostrarDatos(); // Mostrar datos de todos modos
+                    }
+                });
             }
 
             @Override
             public void onError(String error) {
-                Toast.makeText(DetalleMaquinariaActivity.this, error, Toast.LENGTH_LONG).show();
+                Toast.makeText(DetalleMaquinariaActivity.this, "Error: " + error, Toast.LENGTH_LONG).show();
                 finish();
             }
         });
@@ -172,121 +222,144 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
     private void mostrarDatos() {
         if (maquinaria == null) return;
 
+        // SOLO mostrar los campos que se envían al backend: title, description, category, tarifaBase, location
         nombreTextView.setText(maquinaria.getNombre());
-        categoriaTextView.setText("Categoría: " + maquinaria.getCategoria());
-        tipoTextView.setText("Tipo: " + maquinaria.getTipo());
-        ubicacionTextView.setText("Ubicación: " + maquinaria.getUbicacion());
         
-        // Mostrar descripción
+        // Categoría - convertir a formato legible
+        String categoriaTexto = maquinaria.getCategoria();
+        if (categoriaTexto != null) {
+            if (Maquinaria.CATEGORIA_CANA.equals(categoriaTexto)) {
+                categoriaTextView.setText("Categoría: Caña");
+            } else if (Maquinaria.CATEGORIA_SEMILLAS.equals(categoriaTexto)) {
+                categoriaTextView.setText("Categoría: Semillas");
+            } else if (Maquinaria.CATEGORIA_SERVICIO.equals(categoriaTexto)) {
+                categoriaTextView.setText("Categoría: Servicios");
+            } else {
+                categoriaTextView.setText("Categoría: " + categoriaTexto);
+            }
+        } else {
+            categoriaTextView.setText("Categoría: No especificada");
+        }
+        
+        // Ocultar campos que no se envían al backend
+        if (tipoTextView != null) {
+            tipoTextView.setVisibility(View.GONE);
+        }
+        
+        // Ubicación (opcional - mostrar solo si está disponible desde location del backend)
+        if (maquinaria.getUbicacion() != null && !maquinaria.getUbicacion().isEmpty()) {
+            ubicacionTextView.setText("Ubicación: " + maquinaria.getUbicacion());
+            ubicacionTextView.setVisibility(View.VISIBLE);
+        } else {
+            ubicacionTextView.setVisibility(View.GONE);
+        }
+        
+        // Descripción
         if (maquinaria.getDescripcion() != null && !maquinaria.getDescripcion().isEmpty()) {
             descripcionTextView.setText(maquinaria.getDescripcion());
         } else {
             descripcionTextView.setText("Sin descripción disponible");
         }
 
-        // Mostrar método de pago
-        String metodoPago = "Método de Pago: ";
-        if (maquinaria.getMetodoPago() != null) {
-            switch (maquinaria.getMetodoPago()) {
-                case Maquinaria.METODO_POR_DIAS:
-                    metodoPago += "Por Días";
-                    break;
-                case Maquinaria.METODO_POR_HECTAREAS:
-                    metodoPago += "Por Hectáreas Trabajadas";
-                    break;
-                case Maquinaria.METODO_FIJO:
-                    metodoPago += "Precio Fijo";
-                    break;
-                default:
-                    metodoPago += "Por Días";
-            }
-        } else {
-            metodoPago += "Por Días";
+        // Ocultar método de pago - no se envía en el POST
+        if (metodoPagoTextView != null) {
+            metodoPagoTextView.setVisibility(View.GONE);
         }
-        metodoPagoTextView.setText(metodoPago);
 
-        // Mostrar área si el método es por hectáreas
-        if (maquinaria.getMetodoPago() != null && 
-            maquinaria.getMetodoPago().equals(Maquinaria.METODO_POR_HECTAREAS) &&
-            maquinaria.getAreaHectareas() > 0) {
-            areaTextView.setText(String.format(Locale.getDefault(), 
-                "Área disponible: %.4f hectáreas (%.2f m²)", 
-                maquinaria.getAreaHectareas(), 
-                maquinaria.getAreaHectareas() * 10000));
-            areaTextView.setVisibility(View.VISIBLE);
-        } else {
+        // Ocultar área - no se envía directamente en el POST (está en categoryData.hectareas)
+        if (areaTextView != null) {
             areaTextView.setVisibility(View.GONE);
         }
 
-        // Mostrar precio según método de pago
-        String precioStr;
-        if (maquinaria.getMetodoPago() != null && maquinaria.getMetodoPago().equals(Maquinaria.METODO_POR_HECTAREAS)) {
-            precioStr = "Bs. " + String.format(Locale.getDefault(), "%.2f", maquinaria.getPrecioPorDia()) + "/hectárea";
-        } else if (maquinaria.getMetodoPago() != null && maquinaria.getMetodoPago().equals(Maquinaria.METODO_FIJO)) {
-            precioStr = "Bs. " + String.format(Locale.getDefault(), "%.2f", maquinaria.getPrecioPorDia()) + " (Precio Fijo)";
-        } else {
-            precioStr = "Bs. " + String.format(Locale.getDefault(), "%.2f", maquinaria.getPrecioPorDia()) + "/día";
-        }
+        // Mostrar precio (tarifaBase) - solo mostrar el precio base
+        String precioStr = "Bs. " + String.format(Locale.getDefault(), "%.2f", maquinaria.getPrecioPorDia());
         precioTextView.setText(precioStr);
 
-        // Mostrar fechas disponibles
-        if (maquinaria.getFechasDisponibles() != null && maquinaria.getFechasDisponibles().size() >= 2) {
-            Date fechaInicio = maquinaria.getFechasDisponibles().get(0);
-            Date fechaFin = maquinaria.getFechasDisponibles().get(maquinaria.getFechasDisponibles().size() - 1);
-            String fechasStr = "Disponible desde: " + dateFormat.format(fechaInicio) + " hasta: " + dateFormat.format(fechaFin);
-            fechasDisponiblesTextView.setText(fechasStr);
-        } else {
-            fechasDisponiblesTextView.setText("Disponible: Consultar fechas");
+        // Mostrar fechas disponibles (fecha de inicio y fin que el proveedor estableció)
+        if (fechasDisponiblesTextView != null) {
+            if (maquinaria.getFechasDisponibles() != null && maquinaria.getFechasDisponibles().size() >= 2) {
+                Date fechaInicioDisponible = maquinaria.getFechasDisponibles().get(0);
+                Date fechaFinDisponible = maquinaria.getFechasDisponibles().get(maquinaria.getFechasDisponibles().size() - 1);
+                String fechasStr = "Disponible desde: " + dateFormat.format(fechaInicioDisponible) + " hasta: " + dateFormat.format(fechaFinDisponible);
+                fechasDisponiblesTextView.setText(fechasStr);
+                fechasDisponiblesTextView.setVisibility(View.VISIBLE);
+                android.util.Log.d("DetalleMaquinaria", "Mostrando fechas disponibles: " + fechasStr);
+            } else {
+                fechasDisponiblesTextView.setText("Disponible: Consultar fechas");
+                fechasDisponiblesTextView.setVisibility(View.VISIBLE);
+                android.util.Log.d("DetalleMaquinaria", "No se encontraron fechas disponibles definidas por el proveedor");
+            }
         }
 
-        // Cargar imagen desde ruta o URI
+        // Cargar imagen desde URL HTTP (retornada por el backend) o ruta local
         if (maquinaria.getImagenes() != null && !maquinaria.getImagenes().isEmpty()) {
             String imagenPath = maquinaria.getImagenes().get(0);
+            android.util.Log.d("DetalleMaquinaria", "=== Cargando imagen para máquina: " + maquinaria.getNombre() + " ===");
+            android.util.Log.d("DetalleMaquinaria", "Total de fotos: " + maquinaria.getImagenes().size());
+            android.util.Log.d("DetalleMaquinaria", "Primera foto: " + imagenPath);
+            
             if (imagenPath != null && !imagenPath.isEmpty()) {
-                try {
-                    Bitmap bitmap = null;
-                    
-                    // Verificar si es una ruta de archivo interno
-                    File imageFile = new File(imagenPath);
-                    if (imageFile.exists()) {
-                        // Cargar desde archivo interno
-                        bitmap = BitmapFactory.decodeFile(imagenPath);
-                    } else {
-                        // Intentar cargar desde URI de contenido
-                        try {
-                            Uri uri = Uri.parse(imagenPath);
-                            bitmap = MediaStore.Images.Media.getBitmap(getContentResolver(), uri);
-                        } catch (Exception e) {
-                            android.util.Log.w("DetalleMaquinaria", "No se pudo cargar imagen desde URI: " + imagenPath);
+                // Verificar si es una URL HTTP/HTTPS
+                if (imagenPath.startsWith("http://") || imagenPath.startsWith("https://")) {
+                    // Es una URL del servidor - usar Glide para cargar desde internet
+                    android.util.Log.d("DetalleMaquinaria", "✓ Es una URL HTTP/HTTPS - usando Glide para cargar desde internet");
+                    com.bumptech.glide.Glide.with(DetalleMaquinariaActivity.this)
+                        .load(imagenPath)
+                        .placeholder(android.R.drawable.ic_menu_gallery)
+                        .error(android.R.drawable.ic_menu_gallery)
+                        .centerCrop()
+                        .into(imagenImageView);
+                    android.util.Log.d("DetalleMaquinaria", "Glide configurado para cargar: " + imagenPath);
+                } else {
+                    // Es una ruta local o URI - cargar desde archivo/URI
+                    android.util.Log.d("DetalleMaquinaria", "Es una ruta local o URI - intentando cargar desde archivo");
+                    try {
+                        Bitmap bitmap = null;
+                        
+                        // Verificar si es una ruta de archivo interno
+                        File imageFile = new File(imagenPath);
+                        if (imageFile.exists()) {
+                            // Cargar desde archivo interno
+                            android.util.Log.d("DetalleMaquinaria", "✓ Archivo encontrado: " + imagenPath);
+                            bitmap = BitmapFactory.decodeFile(imagenPath);
+                        } else {
+                            // Intentar cargar desde URI de contenido
+                            android.util.Log.d("DetalleMaquinaria", "Archivo no encontrado, intentando como URI: " + imagenPath);
+                            try {
+                                Uri uri = Uri.parse(imagenPath);
+                                bitmap = MediaStore.Images.Media.getBitmap(getContentResolver(), uri);
+                                android.util.Log.d("DetalleMaquinaria", "✓ Imagen cargada desde URI");
+                            } catch (Exception e) {
+                                android.util.Log.w("DetalleMaquinaria", "✗ No se pudo cargar imagen desde URI: " + imagenPath + " - " + e.getMessage());
+                            }
                         }
-                    }
-                    
-                    if (bitmap != null) {
-                        imagenImageView.setImageBitmap(bitmap);
-                    } else {
+                        
+                        if (bitmap != null) {
+                            imagenImageView.setImageBitmap(bitmap);
+                            android.util.Log.d("DetalleMaquinaria", "✓ Imagen mostrada desde archivo local");
+                        } else {
+                            android.util.Log.w("DetalleMaquinaria", "✗ No se pudo cargar la imagen, mostrando placeholder");
+                            imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
+                        }
+                    } catch (Exception e) {
+                        android.util.Log.e("DetalleMaquinaria", "✗ Error cargando imagen local: " + e.getMessage(), e);
                         imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
                     }
-                } catch (Exception e) {
-                    android.util.Log.e("DetalleMaquinaria", "Error cargando imagen: " + e.getMessage());
-                    imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
                 }
             } else {
+                android.util.Log.w("DetalleMaquinaria", "✗ La URL/ruta de imagen está vacía");
                 imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
             }
         } else {
+            android.util.Log.d("DetalleMaquinaria", "✗ No hay imágenes para la máquina: " + maquinaria.getNombre());
             imagenImageView.setImageResource(android.R.drawable.ic_menu_gallery);
         }
         
-        // Mostrar placas
-        if (maquinaria.getPlacas() != null && !maquinaria.getPlacas().isEmpty()) {
-            tituloPlacasTextView.setVisibility(View.VISIBLE);
-            placasRecyclerView.setVisibility(View.VISIBLE);
-            // Crear nuevo adapter con las placas (null = no se pueden eliminar en vista de detalle)
-            placaAdapter = new PlacaAdapter(maquinaria.getPlacas(), null);
-            placasRecyclerView.setAdapter(placaAdapter);
-            placaAdapter.notifyDataSetChanged();
-        } else {
+        // Ocultar placas - no se envían en el POST
+        if (tituloPlacasTextView != null) {
             tituloPlacasTextView.setVisibility(View.GONE);
+        }
+        if (placasRecyclerView != null) {
             placasRecyclerView.setVisibility(View.GONE);
         }
     }
@@ -310,16 +383,25 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
                     Date fechaSeleccionada = calendar.getTime();
                     
                     // Validar que la fecha esté dentro del rango disponible
+                    // Validar que la fecha esté dentro del rango disponible (si está definido)
                     if (fechaDisponibleInicio != null && fechaDisponibleFin != null) {
-                        if (fechaSeleccionada.before(fechaDisponibleInicio) || fechaSeleccionada.after(fechaDisponibleFin)) {
+                        // Comparación más permisiva: permite las fechas límite
+                        boolean dentroDelRango = (fechaSeleccionada.equals(fechaDisponibleInicio) || fechaSeleccionada.after(fechaDisponibleInicio)) &&
+                                                 (fechaSeleccionada.equals(fechaDisponibleFin) || fechaSeleccionada.before(fechaDisponibleFin));
+                        
+                        if (!dentroDelRango) {
+                            android.util.Log.w("DetalleMaquinaria", "⚠ Fecha inicio fuera del rango disponible: " + dateFormat.format(fechaSeleccionada));
                             Toast.makeText(this, "Esta fecha no está disponible. Seleccione una fecha entre " + 
                                     dateFormat.format(fechaDisponibleInicio) + " y " + dateFormat.format(fechaDisponibleFin), 
                                     Toast.LENGTH_LONG).show();
                             return;
                         }
+                    } else {
+                        android.util.Log.d("DetalleMaquinaria", "No hay rango de fechas disponible definido - permitiendo cualquier fecha");
                     }
                     
                     fechaInicio = fechaSeleccionada;
+                    android.util.Log.d("DetalleMaquinaria", "Fecha inicio seleccionada: " + dateFormat.format(fechaInicio));
                     fechaInicioTextView.setText("Fecha inicio: " + dateFormat.format(fechaInicio));
                     fechaInicioTextView.setTextColor(ContextCompat.getColor(this, android.R.color.black));
                     
@@ -384,9 +466,14 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
                     calendar.set(year, month, dayOfMonth);
                     Date fechaSeleccionada = calendar.getTime();
                     
-                    // Validar que la fecha esté dentro del rango disponible
+                    // Validar que la fecha esté dentro del rango disponible (si está definido)
                     if (fechaDisponibleInicio != null && fechaDisponibleFin != null) {
-                        if (fechaSeleccionada.before(fechaDisponibleInicio) || fechaSeleccionada.after(fechaDisponibleFin)) {
+                        // Comparación más permisiva: permite las fechas límite
+                        boolean dentroDelRango = (fechaSeleccionada.equals(fechaDisponibleInicio) || fechaSeleccionada.after(fechaDisponibleInicio)) &&
+                                                 (fechaSeleccionada.equals(fechaDisponibleFin) || fechaSeleccionada.before(fechaDisponibleFin));
+                        
+                        if (!dentroDelRango) {
+                            android.util.Log.w("DetalleMaquinaria", "⚠ Fecha fin fuera del rango disponible: " + dateFormat.format(fechaSeleccionada));
                             Toast.makeText(this, "Esta fecha no está disponible. Seleccione una fecha entre " + 
                                     dateFormat.format(fechaDisponibleInicio) + " y " + dateFormat.format(fechaDisponibleFin), 
                                     Toast.LENGTH_LONG).show();
@@ -395,6 +482,8 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
                             agregarCarritoButton.setEnabled(false);
                             return;
                         }
+                    } else {
+                        android.util.Log.d("DetalleMaquinaria", "No hay rango de fechas disponible definido - permitiendo cualquier fecha");
                     }
                     
                     // Validar que la fecha fin sea posterior a la fecha inicio
@@ -410,12 +499,18 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
                     fechaFinTextView.setText("Fecha fin: " + dateFormat.format(fechaFin));
                     fechaFinTextView.setTextColor(ContextCompat.getColor(this, android.R.color.black));
                     
-                    // Validar que ambas fechas estén dentro del rango disponible
-                    if (validarFechasDisponibles()) {
-                        // Verificar también contra reservas existentes
+                    // Validar que ambas fechas estén dentro del rango disponible (si está definido)
+                    // Si no hay rango definido, permitir y verificar en el backend
+                    boolean validacionLocal = validarFechasDisponibles();
+                    android.util.Log.d("DetalleMaquinaria", "Validación local de fechas: " + validacionLocal);
+                    
+                    if (validacionLocal) {
+                        // Verificar también contra reservas existentes en el backend
                         verificarDisponibilidadReservas();
                     } else {
+                        // Si la validación local falla, deshabilitar el botón
                         agregarCarritoButton.setEnabled(false);
+                        android.util.Log.w("DetalleMaquinaria", "⚠ Botón deshabilitado por validación local fallida");
                     }
                 },
                 calendar.get(Calendar.YEAR),
@@ -440,26 +535,47 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
     
     /**
      * Valida que las fechas seleccionadas estén dentro del rango disponible
+     * NOTA: Esta validación es solo visual. La validación real se hace en el backend
      */
     private boolean validarFechasDisponibles() {
-        if (maquinaria == null || maquinaria.getFechasDisponibles() == null || 
-            maquinaria.getFechasDisponibles().size() < 2) {
+        if (maquinaria == null) {
+            android.util.Log.w("DetalleMaquinaria", "⚠ Máquina es null - permitiendo cualquier fecha");
+            return true;
+        }
+        
+        if (maquinaria.getFechasDisponibles() == null || maquinaria.getFechasDisponibles().size() < 2) {
             // Si no hay fechas disponibles definidas, permitir cualquier fecha
+            // El backend verificará si realmente están disponibles
+            android.util.Log.d("DetalleMaquinaria", "No hay fechas disponibles definidas - permitiendo cualquier fecha");
             return true;
         }
         
         if (fechaInicio == null || fechaFin == null) {
+            android.util.Log.w("DetalleMaquinaria", "⚠ Fechas no seleccionadas");
             return false;
         }
         
         Date fechaDisponibleInicio = maquinaria.getFechasDisponibles().get(0);
         Date fechaDisponibleFin = maquinaria.getFechasDisponibles().get(maquinaria.getFechasDisponibles().size() - 1);
         
+        android.util.Log.d("DetalleMaquinaria", "Validando fechas:");
+        android.util.Log.d("DetalleMaquinaria", "  Rango disponible: " + dateFormat.format(fechaDisponibleInicio) + 
+                " - " + dateFormat.format(fechaDisponibleFin));
+        android.util.Log.d("DetalleMaquinaria", "  Fecha inicio seleccionada: " + dateFormat.format(fechaInicio));
+        android.util.Log.d("DetalleMaquinaria", "  Fecha fin seleccionada: " + dateFormat.format(fechaFin));
+        
         // Verificar que ambas fechas estén dentro del rango disponible
-        boolean fechaInicioValida = !fechaInicio.before(fechaDisponibleInicio) && !fechaInicio.after(fechaDisponibleFin);
-        boolean fechaFinValida = !fechaFin.before(fechaDisponibleInicio) && !fechaFin.after(fechaDisponibleFin);
+        // Usar comparación más permisiva (incluye los límites)
+        boolean fechaInicioValida = (fechaInicio.equals(fechaDisponibleInicio) || fechaInicio.after(fechaDisponibleInicio)) && 
+                                     (fechaInicio.equals(fechaDisponibleFin) || fechaInicio.before(fechaDisponibleFin));
+        boolean fechaFinValida = (fechaFin.equals(fechaDisponibleInicio) || fechaFin.after(fechaDisponibleInicio)) && 
+                                 (fechaFin.equals(fechaDisponibleFin) || fechaFin.before(fechaDisponibleFin));
+        
+        android.util.Log.d("DetalleMaquinaria", "  Fecha inicio válida: " + fechaInicioValida);
+        android.util.Log.d("DetalleMaquinaria", "  Fecha fin válida: " + fechaFinValida);
         
         if (!fechaInicioValida || !fechaFinValida) {
+            android.util.Log.w("DetalleMaquinaria", "⚠ Fechas fuera del rango disponible");
             fechaInicioTextView.setTextColor(ContextCompat.getColor(this, android.R.color.holo_red_dark));
             fechaFinTextView.setTextColor(ContextCompat.getColor(this, android.R.color.holo_red_dark));
             Toast.makeText(this, "Las fechas seleccionadas no están disponibles. " +
@@ -469,6 +585,7 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
         }
         
         // Si son válidas, restaurar color normal
+        android.util.Log.d("DetalleMaquinaria", "✓ Fechas dentro del rango disponible (validación local)");
         fechaInicioTextView.setTextColor(ContextCompat.getColor(this, android.R.color.black));
         fechaFinTextView.setTextColor(ContextCompat.getColor(this, android.R.color.black));
         return true;
@@ -476,39 +593,66 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
 
     /**
      * Verifica si las fechas seleccionadas tienen conflictos con reservas existentes
+     * NOTA: El endpoint checkAvailability del backend tiene un bug: trata las fechas "blocked" 
+     * como ocupadas cuando en realidad son el período disponible. Por eso hacemos una validación
+     * local primero y solo confiamos en el backend para verificar reservas reales.
      */
     private void verificarDisponibilidadReservas() {
         if (maquinaria == null || fechaInicio == null || fechaFin == null) {
+            android.util.Log.w("DetalleMaquinaria", "⚠ No se puede verificar disponibilidad: datos faltantes");
             agregarCarritoButton.setEnabled(false);
             return;
         }
 
-        reservaService.verificarDisponibilidadFechas(
+        android.util.Log.d("DetalleMaquinaria", "=== Verificando disponibilidad de fechas ===");
+        android.util.Log.d("DetalleMaquinaria", "Machine ID: " + maquinaria.getId());
+        android.util.Log.d("DetalleMaquinaria", "Fecha inicio: " + dateFormat.format(fechaInicio));
+        android.util.Log.d("DetalleMaquinaria", "Fecha fin: " + dateFormat.format(fechaFin));
+
+        // Primero verificar que las fechas estén dentro del rango disponible (validación local)
+        boolean dentroDelRango = validarFechasDisponibles();
+        if (!dentroDelRango) {
+            android.util.Log.w("DetalleMaquinaria", "⚠ Fechas fuera del rango disponible (validación local)");
+            agregarCarritoButton.setEnabled(false);
+            return;
+        }
+
+        // Si están dentro del rango disponible, habilitar el botón
+        // El backend validará correctamente cuando se intente crear la reserva
+        // Nota: El endpoint checkAvailability puede retornar false incorrectamente porque
+        // trata las fechas "blocked" como ocupadas, pero en realidad son el período disponible
+        android.util.Log.d("DetalleMaquinaria", "✓ Fechas dentro del rango disponible (validación local) - habilitando botón");
+        agregarCarritoButton.setEnabled(true);
+        fechaInicioTextView.setTextColor(ContextCompat.getColor(this, android.R.color.black));
+        fechaFinTextView.setTextColor(ContextCompat.getColor(this, android.R.color.black));
+        
+        // Opcionalmente, intentar verificar en el backend, pero ignorar si retorna false
+        // porque el backend puede tener el bug mencionado
+        apiMachineService.checkAvailability(
             maquinaria.getId(),
             fechaInicio,
             fechaFin,
-            handler,
-            new ReservaService.OnDisponibilidadChecked() {
+            new ApiMachineService.BooleanCallback() {
                 @Override
-                public void onDisponible() {
-                    agregarCarritoButton.setEnabled(true);
-                    fechaInicioTextView.setTextColor(ContextCompat.getColor(DetalleMaquinariaActivity.this, android.R.color.black));
-                    fechaFinTextView.setTextColor(ContextCompat.getColor(DetalleMaquinariaActivity.this, android.R.color.black));
-                }
-
-                @Override
-                public void onNoDisponible(String motivo) {
-                    agregarCarritoButton.setEnabled(false);
-                    fechaInicioTextView.setTextColor(ContextCompat.getColor(DetalleMaquinariaActivity.this, android.R.color.holo_red_dark));
-                    fechaFinTextView.setTextColor(ContextCompat.getColor(DetalleMaquinariaActivity.this, android.R.color.holo_red_dark));
-                    Toast.makeText(DetalleMaquinariaActivity.this, motivo, Toast.LENGTH_SHORT).show();
+                public void onSuccess(boolean disponible) {
+                    handler.post(() -> {
+                        android.util.Log.d("DetalleMaquinaria", "Respuesta de checkAvailability: " + (disponible ? "DISPONIBLE" : "NO DISPONIBLE"));
+                        // NOTA: Ignoramos el resultado del backend porque tiene un bug:
+                        // trata las fechas "blocked" (período disponible) como ocupadas.
+                        // La validación local ya confirmó que las fechas están en el rango disponible.
+                        // El backend validará correctamente al crear la reserva.
+                        android.util.Log.d("DetalleMaquinaria", "✓ Validación local exitosa - el botón ya está habilitado");
+                        android.util.Log.d("DetalleMaquinaria", "  (Ignorando resultado del backend debido a bug conocido)");
+                    });
                 }
 
                 @Override
                 public void onError(String error) {
-                    // En caso de error, habilitar el botón pero mostrar advertencia
-                    agregarCarritoButton.setEnabled(true);
-                    android.util.Log.w("DetalleMaquinaria", "Error verificando disponibilidad: " + error);
+                    handler.post(() -> {
+                        android.util.Log.w("DetalleMaquinaria", "⚠ Error verificando en backend: " + error);
+                        android.util.Log.d("DetalleMaquinaria", "  (El botón ya está habilitado por validación local)");
+                        // No hacer nada - el botón ya está habilitado por la validación local
+                    });
                 }
             }
         );
@@ -536,39 +680,12 @@ public class DetalleMaquinariaActivity extends AppCompatActivity {
             return;
         }
 
-        // Verificar disponibilidad contra reservas existentes
-        agregarCarritoButton.setEnabled(false);
-        agregarCarritoButton.setText("Verificando...");
-        
-        reservaService.verificarDisponibilidadFechas(
-            maquinaria.getId(),
-            fechaInicio,
-            fechaFin,
-            handler,
-            new ReservaService.OnDisponibilidadChecked() {
-                @Override
-                public void onDisponible() {
-                    // Las fechas están disponibles, proceder a agregar al carrito
-                    agregarAlCarritoValidado();
-                }
-
-                @Override
-                public void onNoDisponible(String motivo) {
-                    agregarCarritoButton.setEnabled(true);
-                    agregarCarritoButton.setText("Agregar al Carrito");
-                    Toast.makeText(DetalleMaquinariaActivity.this, motivo, Toast.LENGTH_LONG).show();
-                    fechaInicioTextView.setTextColor(ContextCompat.getColor(DetalleMaquinariaActivity.this, android.R.color.holo_red_dark));
-                    fechaFinTextView.setTextColor(ContextCompat.getColor(DetalleMaquinariaActivity.this, android.R.color.holo_red_dark));
-                }
-
-                @Override
-                public void onError(String error) {
-                    agregarCarritoButton.setEnabled(true);
-                    agregarCarritoButton.setText("Agregar al Carrito");
-                    Toast.makeText(DetalleMaquinariaActivity.this, error, Toast.LENGTH_SHORT).show();
-                }
-            }
-        );
+        // NOTA: El endpoint checkAvailability del backend tiene un bug conocido:
+        // trata las fechas "blocked" (período disponible) como ocupadas.
+        // Por eso procedemos directamente a agregar al carrito si la validación local pasó.
+        // El backend validará correctamente cuando se intente crear la reserva (booking).
+        android.util.Log.d("DetalleMaquinaria", "✓ Validación local exitosa - procediendo a agregar al carrito");
+        agregarAlCarritoValidado();
     }
 
     private void agregarAlCarritoValidado() {
